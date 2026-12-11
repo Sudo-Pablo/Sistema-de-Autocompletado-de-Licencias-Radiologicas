@@ -1,5 +1,5 @@
 {
- "_instrucciones": "Mapeo editable. Para cada tipo de licencia: 'hoja_datos' es la hoja donde se escriben los datos (fila 'fila_datos', contando desde 1). Cada elemento de 'columnas' busca la columna cuyo ENCABEZADO (fila 1) contiene el texto indicado (sin importar tildes ni mayúsculas); 'ocurrencia' sirve cuando el mismo encabezado se repite (1 = la primera). 'valor' es el texto a escribir: entre llaves van los campos del PDF, p.ej. {nombres} {apellidos}. Si el valor queda vacío NO se escribe y se conserva lo que tenga la plantilla. Para dejar de llenar una columna, borre su línea. 'numero': true escribe el dato como número si es posible. En 'foto', 'ajuste': 'cubrir' llena todo el rango (recorta lo que sobra sin deformar) y 'contener' muestra la foto completa.",
+ "_instrucciones": "Mapeo editable. Para cada tipo de licencia: 'hoja_datos' es la hoja donde se escriben los datos (fila 'fila_datos', contando desde 1). Cada elemento de 'columnas' busca la columna cuyo ENCABEZADO (fila 1) contiene el texto indicado (sin importar tildes ni mayúsculas); 'ocurrencia' sirve cuando el mismo encabezado se repite (1 = la primera). 'valor' es el texto a escribir: entre llaves van los campos del PDF, p.ej. {nombres} {apellidos}. Si el valor queda vacío NO se escribe y se conserva lo que tenga la plantilla. Para dejar de llenar una columna, borre su línea. 'numero': true escribe el dato como número si es posible. En 'foto', 'ajuste': 'cubrir' llena todo el rango (recorta lo que sobra sin deformar) y 'contener' muestra la foto completa. 'max_caracteres' fija el largo máximo de un campo (p. ej. la especialidad, que debe caber en una línea de la licencia): si se supera, la página no deja generar hasta corregirlo.",
  "nombre_salida": "BORRADOR {apellidos} {nombres}.xlsx",
  "tipos": {
   "1": {
@@ -223,7 +223,10 @@
      "ocurrencia": 1,
      "valor": "{correo}"
     }
-   ]
+   ],
+   "max_caracteres": {
+    "especialidad": 55
+   }
   },
   "3": {
    "nombre": "AUXILIAR",

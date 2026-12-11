@@ -251,7 +251,7 @@ const botonRestablecer = alPulsar => el('button', { type: 'button', class: 'rest
  * Un campo: entrada (o menú) + botón amarillo para restablecer + aviso naranja.
  * cont/orig: objeto con el valor actual y con el leído de la solicitud (null = fila nueva, sin restablecer).
  */
-function crearCampo(k, cont, orig, { etiqueta, regla, opciones, compacto = false, alCambiar, aviso: avisoPropio } = {}) {
+function crearCampo(k, cont, orig, { etiqueta, regla, opciones, compacto = false, alCambiar, aviso: avisoPropio, error: fnError, nota, maximo } = {}) {
   const r = REGLAS[regla ?? k] || {};
   const fnAviso = avisoPropio || r.aviso;
   const id = `campo${++idCampo}`;
@@ -307,11 +307,14 @@ function crearCampo(k, cont, orig, { etiqueta, regla, opciones, compacto = false
     actualizar();
   });
   const aviso = el('small', { class: 'aviso-campo', 'aria-live': 'polite' });
+  const error = el('small', { class: 'error-campo', 'aria-live': 'assertive' });
+  const contador = maximo ? el('small', { class: 'contador' }) : null;
   const caja = el('div', { class: `campo${compacto ? ' compacto' : ''}` },
     compacto ? null : el('label', { for: id }, etiqueta),
     el('div', { class: 'control' }, entrada, boton),
-    aviso,
-    !compacto && r.ayuda ? el('small', { class: 'ayuda-campo' }, r.ayuda) : null);
+    error, aviso, contador,
+    !compacto && r.ayuda ? el('small', { class: 'ayuda-campo' }, r.ayuda) : null,
+    nota ? el('p', { class: 'nota-campo' }, el('b', {}, 'Nota: '), nota) : null);
   if (compacto) entrada.setAttribute('aria-label', etiqueta);
   function refrescar() {
     const cambiado = !!orig && String(orig[k] ?? '') !== String(cont[k] ?? '');
@@ -320,6 +323,14 @@ function crearCampo(k, cont, orig, { etiqueta, regla, opciones, compacto = false
     const texto = fnAviso ? fnAviso(String(cont[k] ?? '')) : '';
     aviso.textContent = texto;
     caja.classList.toggle('con-aviso', !!texto);
+    const err = fnError ? fnError(String(cont[k] ?? '')) : '';
+    error.textContent = err;
+    caja.classList.toggle('con-error', !!err);
+    if (contador) {
+      const n = String(cont[k] ?? '').length;
+      contador.textContent = `${n} / ${maximo} caracteres`;
+      contador.classList.toggle('excede', n > maximo);
+    }
   }
   caja.refrescar = refrescar;
   caja.entrada = entrada;
@@ -328,6 +339,18 @@ function crearCampo(k, cont, orig, { etiqueta, regla, opciones, compacto = false
 }
 
 const etiquetaDe = k => ETIQUETAS[k] || k;
+
+// Largo máximo por campo (mapeo.json → max_caracteres): por encima, el texto no se puede leer en la licencia impresa.
+const maximoDe = k => MAPEO.tipos[estado.tipo]?.max_caracteres?.[k];
+function errorLargo(k, v) {
+  const max = maximoDe(k);
+  if (!max || String(v).length <= max) return '';
+  return k === 'especialidad'
+    ? `La especialidad se insertó automáticamente y el texto introducido por el solicitante es muy extenso (${String(v).length} caracteres; máximo ${max}). Se requiere que se verifique la cantidad de caracteres máximos para este campo.`
+    : `${etiquetaDe(k)}: el texto es muy extenso (${String(v).length} caracteres; máximo ${max}).`;
+}
+/** Errores que impiden generar (en rojo). Los avisos naranjas no impiden nada. */
+const bloqueos = () => (estado.visibles || []).map(k => errorLargo(k, estado.datos[k] ?? '')).filter(Boolean);
 
 /** Botones con los títulos encontrados en la solicitud, para cambiar el elegido con un clic. */
 function sugerencias(caja, titulos) {
@@ -395,7 +418,10 @@ function dibujarCampos() {
       if (k === 'ciudad') continue;
       if (k === 'provincia') { ubicados.add('ciudad'); hijos.push(...camposProvinciaCiudad()); continue; }
       const extra = k === 'genero' ? { opciones: () => ['Masculino', 'Femenino'] }
-        : k === 'especialidad' ? { aviso: v => (v ? '' : 'La solicitud no declara un título de cuarto nivel: verifique si corresponde.') }
+        : k === 'especialidad' ? {
+          aviso: v => (v ? '' : 'La solicitud no declara un título de cuarto nivel: verifique si corresponde.'),
+          error: v => errorLargo(k, v), maximo: maximoDe(k),
+          nota: 'solo se deben agregar especialidades relacionadas con la práctica que solicita el usuario.' }
         : k === 'titulo' ? { aviso: () => (!d.titulos_tercer_nivel?.length && d.titulos_cuarto_nivel?.length ? 'La solicitud solo declara títulos de cuarto nivel: escriba aquí el título de tercer nivel.' : '') }
         : {};
       const caja = crearCampo(k, d, o, { etiqueta: etiquetaDe(k), ...extra });
@@ -463,24 +489,29 @@ async function actualizar() {
 
   const v = variables(estado.datos, mt);
   $('nombreSalida').textContent = `Archivo: ${nombreArchivo(MAPEO, v)}`;
-  let escrituras = [];
+  let escrituras = [], habilitar = false, textoPlantilla;
   if (!ofi) {
-    $('plantilla').textContent = 'Elija la oficina técnica en el paso 1.';
-    $('generar').disabled = true;
+    textoPlantilla = 'Elija la oficina técnica en el paso 1.';
   } else {
     try {
       const nombre = buscarPlantilla(NOMBRES_PLANTILLAS, mt, ofi);
-      $('plantilla').textContent = `Plantilla: ${nombre}`;
+      textoPlantilla = `Plantilla: ${nombre}`;
       const plan = planificar(await hojaDatos(nombre, mt), mt, v);
       escrituras = plan.escrituras;
       avisos.push(...plan.avisos);
-      $('generar').disabled = false;
+      habilitar = true;
     } catch (e) {
-      $('plantilla').textContent = e.message;
-      $('generar').disabled = true;
+      textoPlantilla = e.message;
     }
   }
-  if (yo !== turno) return; // llegó una edición más nueva
+  if (yo !== turno) return; // llegó una edición más nueva: solo la última actualiza la pantalla
+  const errores = bloqueos();
+  $('plantilla').textContent = textoPlantilla;
+  $('generar').disabled = !habilitar || errores.length > 0;
+  for (const id of ['bloqueos', 'bloqueos4']) {
+    $(id).classList.toggle('oculto', !errores.length);
+    $(id).replaceChildren(el('b', {}, 'No se puede generar la licencia hasta corregir:'), el('ul', {}, ...errores.map(a => el('li', {}, a))));
+  }
 
   const caja = $('avisos');
   caja.classList.toggle('oculto', !avisos.length);
@@ -495,6 +526,7 @@ async function generar() {
   const boton = $('generar');
   const ofi = oficina();
   if (!ofi) { mensaje('estadoGenerar', 'Elija la oficina técnica en el paso 1.', 'error'); return; }
+  if (bloqueos().length) { actualizar(); return; }
   boton.disabled = true;
   mensaje('estadoGenerar', 'Generando la licencia…');
   try {
@@ -513,7 +545,7 @@ async function generar() {
   } catch (e) {
     mensaje('estadoGenerar', `No se pudo generar: ${e.message || e}`, 'error');
   } finally {
-    boton.disabled = false;
+    actualizar(); // reactiva el botón solo si no hay errores en rojo
   }
 }
 

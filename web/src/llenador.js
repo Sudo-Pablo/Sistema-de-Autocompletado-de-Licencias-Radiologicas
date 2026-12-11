@@ -243,7 +243,7 @@ async function postProcesar(JSZip, bufSalida, bufPlantilla, recorte = null) {
  */
 function ajustarTextosLargos(ws) {
   if (!ws) return;
-  const rotulos = new Set(['nombre:', 'profesion:', 'especialidad:']);
+  const rotulos = new Set(['nombre:', 'profesion:']); // la especialidad no: tiene largo máximo (max_caracteres en el mapeo)
   ws.eachRow(fila => {
     let siguiente = false;
     fila.eachCell(celda => {
