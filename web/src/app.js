@@ -46,9 +46,9 @@ const LISTAS = {
 // Orden en pantalla. Solo se muestran los campos que usa la plantilla del tipo elegido.
 const SECCIONES = [
   { titulo: 'Datos personales', campos: ['cedula', 'nombres', 'apellidos', 'genero', 'fecha_nacimiento', 'provincia', 'ciudad', 'direccion', 'celular', 'correo'] },
-  { titulo: 'Datos profesionales', campos: ['titulo', 'especialidad', 'renovacion'] },
+  { titulo: 'Datos profesionales', campos: ['titulo', 'especialidad'] },
   { titulo: 'Institución de trabajo', campos: ['inst_razon_social'], listas: ['otras_instituciones'] },
-  { titulo: 'Prácticas solicitadas', listas: ['equipos', 'fuentes'] },
+  { titulo: 'Prácticas solicitadas', campos: ['renovacion'], listas: ['equipos', 'fuentes'] },
 ];
 const OCULTOS = new Set(['codigo']); // no va en la licencia
 const ANCHOS = new Set(['titulo', 'especialidad', 'inst_razon_social', 'direccion', 'correo', 'inst_direccion', 'funciones', 'tramite', 'descripcion_actualizacion']);
@@ -310,11 +310,12 @@ function crearCampo(k, cont, orig, { etiqueta, regla, opciones, compacto = false
   const error = el('small', { class: 'error-campo', 'aria-live': 'assertive' });
   const contador = maximo ? el('small', { class: 'contador' }) : null;
   const caja = el('div', { class: `campo${compacto ? ' compacto' : ''}` },
+    nota ? el('p', { class: 'nota-campo', id: `${id}-nota` }, el('b', {}, 'Nota: '), nota) : null,
     compacto ? null : el('label', { for: id }, etiqueta),
     el('div', { class: 'control' }, entrada, boton),
     error, aviso, contador,
-    !compacto && r.ayuda ? el('small', { class: 'ayuda-campo' }, r.ayuda) : null,
-    nota ? el('p', { class: 'nota-campo' }, el('b', {}, 'Nota: '), nota) : null);
+    !compacto && r.ayuda ? el('small', { class: 'ayuda-campo' }, r.ayuda) : null);
+  if (nota) entrada.setAttribute('aria-describedby', `${id}-nota`); // los lectores de pantalla leen la nota con el campo
   if (compacto) entrada.setAttribute('aria-label', etiqueta);
   function refrescar() {
     const cambiado = !!orig && String(orig[k] ?? '') !== String(cont[k] ?? '');
