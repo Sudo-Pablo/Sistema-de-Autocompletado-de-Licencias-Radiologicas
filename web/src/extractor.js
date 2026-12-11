@@ -62,6 +62,7 @@ const CAMPOS = {
 };
 
 const LISTAS = { // sección -> [nombre lista, rótulo que inicia un elemento nuevo, renombres]
+  formacion: ['estudios', 'institucion educativa', { 'institucion educativa': 'institucion', 'titulo obtenido': 'titulo', 'n° registro senescyt': 'registro' }],
   otras: ['otras_instituciones', 'ruc', { 'nombre o razon social': 'razon_social', 'e-mail': 'correo',
     'practica (area donde trabaja)': 'practica', 'horas de trabajo por semana': 'horas' }],
   cursos: ['cursos', 'nombre evento', { 'nombre evento': 'nombre', 'fecha realizada': 'fecha', 'duracion (horas)': 'duracion_horas' }],
@@ -94,7 +95,7 @@ function _dividir(linea) {
 
 /** Interpreta el texto completo del PDF (igual que extraer_texto() en Python). */
 export function extraerTexto(texto) {
-  const d = { otras_instituciones: [], cursos: [], equipos: [], fuentes: [], requisitos_archivos: [] };
+  const d = { otras_instituciones: [], cursos: [], equipos: [], fuentes: [], estudios: [], requisitos_archivos: [] };
   const ms = texto.match(/Solicitud No\.\s*(\S+)\s+(\d{4}-\d{2}-\d{2})/);
   if (ms) { d.solicitud_no = ms[1]; d.fecha_solicitud = ms[2]; }
   let seccion = 'tramite', ultimo = null; // ultimo = [objeto destino, clave]
@@ -145,7 +146,31 @@ export function extraerTexto(texto) {
   }
   if ('tipo_identificacion' in d) d.tipo_identificacion = d.tipo_identificacion.replace(/\s*\(\d+\)$/, '');
   if (d.foto_archivo) d.foto_archivo = limpiarNombreArchivo(d.foto_archivo);
+  separarTitulos(d);
   return d;
+}
+
+// Títulos de cuarto nivel (posgrado): van como especialidad, no como profesión.
+const CUARTO_NIVEL = /^(magister|master|maestr|especialista|especializacion|diploma(do)? superior|doctorado|ph\.? ?d|doctora? en ciencias|doctora? \(?ph)/;
+export const esCuartoNivel = titulo => CUARTO_NIVEL.test(norm(String(titulo || '')).trim());
+
+/**
+ * En "3.1 Estudios Profesionales" puede haber varios títulos. Profesión = primer título de tercer nivel;
+ * especialidad = primer título de cuarto nivel (los demás quedan en d.titulos_cuarto_nivel para elegir).
+ */
+function separarTitulos(d) {
+  const estudios = (d.estudios || []).filter(e => String(e.titulo || '').trim());
+  const tercero = estudios.filter(e => !esCuartoNivel(e.titulo));
+  const cuarto = estudios.filter(e => esCuartoNivel(e.titulo));
+  const prof = tercero[0] || estudios[0];
+  if (prof) {
+    d.institucion_educativa = prof.institucion || '';
+    d.titulo = prof.titulo;
+    d.registro_senescyt = prof.registro || '';
+  }
+  d.titulos_tercer_nivel = tercero.map(e => e.titulo);
+  d.titulos_cuarto_nivel = cuarto.map(e => e.titulo);
+  d.especialidad = cuarto[0]?.titulo || '';
 }
 
 /** Quita el ícono de adjunto (carácter de uso privado) y el tamaño ("57.67 KB") que GOB.EC pone junto al nombre. */

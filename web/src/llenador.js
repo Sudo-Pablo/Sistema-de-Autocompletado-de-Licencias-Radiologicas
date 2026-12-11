@@ -171,7 +171,7 @@ async function asegurarTipo(zip, ext, tipo) {
 }
 
 /** Después de guardar: corrige el archivo generado tomando la plantilla original como referencia. */
-async function postProcesar(JSZip, bufSalida, bufPlantilla) {
+async function postProcesar(JSZip, bufSalida, bufPlantilla, recorte = null) {
   const zip = await JSZip.loadAsync(bufSalida);
   const orig = await JSZip.loadAsync(bufPlantilla);
 
@@ -225,12 +225,42 @@ async function postProcesar(JSZip, bufSalida, bufPlantilla) {
     xmlS = sig >= 0 ? xmlS.slice(0, sig) + elem + xmlS.slice(sig) : xmlS.replace('</worksheet>', elem + '</worksheet>');
     zip.file(rutaS, xmlS);
   }
+  // d) Recorte de la foto (ExcelJS no lo sabe escribir): <a:srcRect> en 1/1000 de porcentaje
+  if (recorte) {
+    const v = x => Math.max(0, Math.round(x * 100000));
+    const src = `<a:srcRect l="${v(recorte.l)}" t="${v(recorte.t)}" r="${v(recorte.r)}" b="${v(recorte.b)}"/>`;
+    for (const ruta of Object.keys(zip.files).filter(f => /^xl\/drawings\/drawing\d+\.xml$/.test(f))) {
+      const xml = await leer(zip, ruta);
+      zip.file(ruta, xml.replace(/(<xdr:blipFill>\s*(?:<a:blip\b[^>]*\/>|<a:blip\b[^>]*>[\s\S]*?<\/a:blip>))(?!\s*<a:srcRect)/g, `$1${src}`));
+    }
+  }
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+/**
+ * En la licencia imprimible, el nombre, la profesión y la especialidad pueden ser largos y la celda tiene alto fijo:
+ * se activa "Reducir hasta ajustar" (solo en el archivo generado; si el texto cabe, se ve con su tamaño normal).
+ */
+function ajustarTextosLargos(ws) {
+  if (!ws) return;
+  const rotulos = new Set(['nombre:', 'profesion:', 'especialidad:']);
+  ws.eachRow(fila => {
+    let siguiente = false;
+    fila.eachCell(celda => {
+      if (siguiente && celda.value != null && celda.value !== '') {
+        celda.style = { ...celda.style, alignment: { ...(celda.alignment || {}), wrapText: false, shrinkToFit: true } };
+        siguiente = false;
+        return;
+      }
+      if (typeof celda.value === 'string' && rotulos.has(norm(celda.value).trim())) siguiente = true;
+    });
+  });
 }
 
 // ----------------------------------------------------------------------------- foto
 const letraANum = l => [...l].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
-const pxCol = (ws, c) => Math.trunc((ws.getColumn(c).width || 8.43) * 7 + 5);
+// ancho en píxeles como lo dibuja Excel con Calibri 11 (dígito de 7 px)
+const pxCol = (ws, c) => Math.trunc(((256 * (ws.getColumn(c).width || 8.43) + Math.trunc(128 / 7)) / 256) * 7);
 const pxFila = (ws, f) => Math.trunc((ws.getRow(f).height || 15) * 4 / 3);
 
 /** Tamaño de dibujo de la foto dentro del rango (mantiene proporción). Lo usa también el navegador para reducir la imagen. */
@@ -241,6 +271,13 @@ export function medidasFoto(ws, cfg, anchoImg, altoImg) {
   let ancho = -2 * mg, alto = -2 * mg;
   for (let c = c1; c <= c2; c++) ancho += pxCol(ws, c);
   for (let f = f1; f <= f2; f++) alto += pxFila(ws, f);
+  if (cfg.ajuste === 'cubrir') {
+    // llena todo el marco sin deformar: se recorta lo que sobra (centrado a lo ancho; a lo alto se conserva más la parte de arriba)
+    const esc = Math.max(ancho / anchoImg, alto / altoImg);
+    const sobraX = 1 - ancho / esc / anchoImg, sobraY = 1 - alto / esc / altoImg;
+    return { w2: ancho, h2: alto, dx: mg, dy: mg, col: c1 - 1, fila: f1 - 1,
+      recorte: { l: sobraX / 2, r: sobraX / 2, t: sobraY * 0.3, b: sobraY * 0.7 } };
+  }
   const esc = Math.min(ancho / anchoImg, alto / altoImg);
   const w2 = Math.max(1, Math.trunc(anchoImg * esc)), h2 = Math.max(1, Math.trunc(altoImg * esc));
   let dx = mg + Math.trunc((ancho - w2) / 2), dy = mg + Math.trunc((alto - h2) / 2), col = c1 - 1, fila = f1 - 1;
@@ -266,23 +303,35 @@ export async function llenar(libs, { datos, tipo, mapeo, plantilla, foto }) {
   prepararLibro(ExcelJS, wb);
   const ws = wb.getWorksheet(mt.hoja_datos);
   const { escrituras, avisos } = planificar(ws, mt, v);
-  avisos.unshift('Fechas de emisión/actualización/expiración, especialidad y firmantes NO se llenan: se conservan los de la plantilla. Revíselas.');
+  const llenaEsp = mt.columnas.some(c => c.valor.includes('{especialidad}'));
+  avisos.unshift(`Fechas de emisión/actualización/expiración${llenaEsp ? '' : ', especialidad'} y firmantes NO se llenan: se conservan los de la plantilla. Revíselas.`);
   for (const e of escrituras) {
     const celda = ws.getCell(e.fila, e.col);
     celda.value = e.valor;
     // copia del estilo: ExcelJS comparte objetos de estilo entre celdas y cambiar uno contagia a los demás
     if (e.formato) celda.style = { ...celda.style, numFmt: e.formato };
   }
+  ajustarTextosLargos(wb.getWorksheet(mt.foto?.hoja || 'FORMATO'));
+  let recorte = null;
   if (foto) {
     try {
       const cfg = mt.foto || {};
       if (!cfg.rango) avisos.push('El mapeo no define la posición de la foto');
       else {
         const wf = wb.getWorksheet(cfg.hoja || 'FORMATO');
-        const { w2, h2, dx, dy, col, fila } = medidasFoto(wf, cfg, foto.ancho, foto.alto);
+        const { w2, h2, dx, dy, col, fila, recorte: rc } = medidasFoto(wf, cfg, foto.ancho, foto.alto);
+        recorte = rc;
         const id = wb.addImage({ buffer: foto.datos, extension: foto.extension });
-        wf.addImage(id, { tl: { nativeCol: col, nativeColOff: dx * EMU_POR_PX, nativeRow: fila, nativeRowOff: dy * EMU_POR_PX },
-          ext: { width: w2, height: h2 } });
+        if (rc) {
+          // esquinas sujetas a las celdas del marco: Excel la ajusta al marco en pantalla (con cualquier zoom de Windows) y al imprimir
+          const [, c1, f1, c2, f2] = cfg.rango.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/);
+          const borde = EMU_POR_PX; // 1 px: deja ver la línea superior e izquierda del marco
+          wf.addImage(id, { tl: { nativeCol: letraANum(c1) - 1, nativeColOff: borde, nativeRow: +f1 - 1, nativeRowOff: borde },
+            br: { nativeCol: letraANum(c2), nativeColOff: 0, nativeRow: +f2, nativeRowOff: 0 }, editAs: 'oneCell' });
+        } else {
+          wf.addImage(id, { tl: { nativeCol: col, nativeColOff: dx * EMU_POR_PX, nativeRow: fila, nativeRowOff: dy * EMU_POR_PX },
+            ext: { width: w2, height: h2 } });
+        }
       }
     } catch (e) {
       avisos.push(`No se pudo insertar la fotografía: ${e.message}`);
@@ -290,7 +339,7 @@ export async function llenar(libs, { datos, tipo, mapeo, plantilla, foto }) {
   } else {
     avisos.push('No se indicó fotografía: la licencia queda sin foto.');
   }
-  const archivo = await postProcesar(JSZip, await wb.xlsx.writeBuffer(), plantilla);
+  const archivo = await postProcesar(JSZip, await wb.xlsx.writeBuffer(), plantilla, recorte);
   return { archivo, nombre: nombreArchivo(mapeo, v), avisos, escrituras };
 }
 

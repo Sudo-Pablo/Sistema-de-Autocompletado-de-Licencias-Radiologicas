@@ -111,3 +111,7 @@ input::placeholder { color: #8b97a3; }
 .pie { max-width: 980px; margin: 0 auto 2rem; padding: 0 1.25rem; color: var(--suave); font-size: .78rem; }
 
 @media (max-width: 600px) { .cabecera-in { padding: .8rem 1rem; } main { padding: 0 .7rem; } }
+.sugerencias { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; font-size: .75rem; color: var(--suave); margin-top: .1rem; }
+.sugerencia { font: inherit; font-size: .75rem; border: 1px solid var(--primario); background: var(--primario-claro); color: var(--primario-osc);
+  border-radius: 99px; padding: .15rem .6rem; cursor: pointer; text-align: left; }
+.sugerencia:hover { background: #cde8df; }

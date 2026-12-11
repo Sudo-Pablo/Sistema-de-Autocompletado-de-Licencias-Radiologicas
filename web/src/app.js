@@ -19,7 +19,7 @@ const EXT_IMAGEN = /\.(jpe?g|png)$/i;
 const FOTO_LADO_MAX = 900; // px: de sobra para imprimir la foto de la licencia y el Excel queda liviano
 
 const ETIQUETAS = {
-  cedula: 'Cédula', nombres: 'Nombres', apellidos: 'Apellidos', titulo: 'Título obtenido (profesión)',
+  cedula: 'Cédula', nombres: 'Nombres', apellidos: 'Apellidos', titulo: 'Título obtenido (profesión)', especialidad: 'Especialidad',
   renovacion: 'N° de renovación', tipo_licencia: 'Tipo de licencia (según el PDF)', codigo: 'Código N°',
   tramite: 'Trámite', genero: 'Género', fecha_nacimiento: 'Fecha de nacimiento', nacionalidad: 'Nacionalidad',
   provincia: 'Provincia', ciudad: 'Ciudad', direccion: 'Dirección', telefono_convencional: 'Teléfono convencional',
@@ -46,12 +46,12 @@ const LISTAS = {
 // Orden en pantalla. Solo se muestran los campos que usa la plantilla del tipo elegido.
 const SECCIONES = [
   { titulo: 'Datos personales', campos: ['cedula', 'nombres', 'apellidos', 'genero', 'fecha_nacimiento', 'provincia', 'ciudad', 'direccion', 'celular', 'correo'] },
-  { titulo: 'Datos profesionales', campos: ['titulo', 'renovacion'] },
+  { titulo: 'Datos profesionales', campos: ['titulo', 'especialidad', 'renovacion'] },
   { titulo: 'Institución de trabajo', campos: ['inst_razon_social'], listas: ['otras_instituciones'] },
   { titulo: 'Prácticas solicitadas', listas: ['equipos', 'fuentes'] },
 ];
 const OCULTOS = new Set(['codigo']); // no va en la licencia
-const ANCHOS = new Set(['titulo', 'inst_razon_social', 'direccion', 'correo', 'inst_direccion', 'funciones', 'tramite', 'descripcion_actualizacion']);
+const ANCHOS = new Set(['titulo', 'especialidad', 'inst_razon_social', 'direccion', 'correo', 'inst_direccion', 'funciones', 'tramite', 'descripcion_actualizacion']);
 
 const estado = { datos: null, original: null, tipo: '1', foto: null, pdf: '', imagenes: [] };
 const cacheHojas = new Map(); // plantilla -> hoja de datos (solo lectura, para la vista previa)
@@ -210,7 +210,11 @@ async function cargar(archivos) {
 /** Arreglos al leer la solicitud: mayúsculas, tildes del título, fecha dd/mm/aaaa y nombres oficiales de provincia/ciudad. */
 function normalizar(d) {
   for (const k of ['nombres', 'apellidos']) if (d[k]) d[k] = String(d[k]).toUpperCase().replace(/\s+/g, ' ').trim();
-  if (d.titulo) d.titulo = conTildes(String(d.titulo).replace(/\s+/g, ' ').trim());
+  const titulo = t => conTildes(String(t || '').replace(/\s+/g, ' ').trim());
+  if (d.titulo) d.titulo = titulo(d.titulo);
+  d.especialidad = titulo(d.especialidad);
+  d.titulos_tercer_nivel = (d.titulos_tercer_nivel || []).map(titulo);
+  d.titulos_cuarto_nivel = (d.titulos_cuarto_nivel || []).map(titulo);
   if (d.fecha_nacimiento) d.fecha_nacimiento = fechaDdMmAaaa(d.fecha_nacimiento);
   if (d.genero) d.genero = generoOficial(d.genero);
   const prov = provinciaOficial(d.provincia) || (!d.provincia && provinciaDeCiudad(d.ciudad));
@@ -325,6 +329,14 @@ function crearCampo(k, cont, orig, { etiqueta, regla, opciones, compacto = false
 
 const etiquetaDe = k => ETIQUETAS[k] || k;
 
+/** Botones con los títulos encontrados en la solicitud, para cambiar el elegido con un clic. */
+function sugerencias(caja, titulos) {
+  return el('div', { class: 'sugerencias' }, el('span', {}, 'En la solicitud:'), ...titulos.map(t => el('button', {
+    type: 'button', class: 'sugerencia', title: 'Usar este título',
+    onclick: () => { caja.entrada.value = t; caja.entrada.dispatchEvent(new Event('input', { bubbles: true })); },
+  }, t)));
+}
+
 /** Provincia y ciudad: dos menús; la lista de ciudades depende de la provincia elegida. */
 function camposProvinciaCiudad() {
   const d = estado.datos, o = estado.original;
@@ -382,9 +394,14 @@ function dibujarCampos() {
       ubicados.add(k);
       if (k === 'ciudad') continue;
       if (k === 'provincia') { ubicados.add('ciudad'); hijos.push(...camposProvinciaCiudad()); continue; }
-      const extra = k === 'genero' ? { opciones: () => ['Masculino', 'Femenino'] } : {};
+      const extra = k === 'genero' ? { opciones: () => ['Masculino', 'Femenino'] }
+        : k === 'especialidad' ? { aviso: v => (v ? '' : 'La solicitud no declara un título de cuarto nivel: verifique si corresponde.') }
+        : k === 'titulo' ? { aviso: () => (!d.titulos_tercer_nivel?.length && d.titulos_cuarto_nivel?.length ? 'La solicitud solo declara títulos de cuarto nivel: escriba aquí el título de tercer nivel.' : '') }
+        : {};
       const caja = crearCampo(k, d, o, { etiqueta: etiquetaDe(k), ...extra });
       if (ANCHOS.has(k)) caja.classList.add('ancho');
+      const otros = k === 'titulo' ? d.titulos_tercer_nivel : k === 'especialidad' ? d.titulos_cuarto_nivel : null;
+      if (otros?.length > 1 || (k === 'especialidad' && otros?.length && !d.especialidad)) caja.append(sugerencias(caja, otros));
       hijos.push(caja);
     }
     if (s.titulo === 'Datos personales') {   // campos del mapeo que no tienen sección propia
@@ -396,6 +413,7 @@ function dibujarCampos() {
       hijos.length ? el('div', { class: 'grilla-campos' }, ...hijos) : null, ...tablas));
   }
   $('camposPrincipales').replaceChildren(...bloques);
+  $('notaRevisores').textContent = `fechas de emisión, actualización y expiración${usados.has('especialidad') ? '' : ', especialidad'} y firmas. La herramienta no los llena.`;
   estado.visibles = [...ubicados];
 
   const otros = Object.keys(d).filter(k => !Array.isArray(d[k]) && !ubicados.has(k) && !OCULTOS.has(k));
@@ -410,7 +428,10 @@ function dibujarCampos() {
 function avisosDeCampos() {
   const d = estado.datos, res = [];
   for (const k of estado.visibles || []) {
-    const t = k === 'provincia' ? avisoProvincia(d) : k === 'ciudad' ? avisoCiudad(d) : REGLAS[k]?.aviso?.(String(d[k] ?? ''));
+    const t = k === 'provincia' ? avisoProvincia(d) : k === 'ciudad' ? avisoCiudad(d)
+      : k === 'especialidad' ? (d.especialidad ? '' : 'la solicitud no declara un título de cuarto nivel.')
+      : k === 'titulo' && !d.titulos_tercer_nivel?.length && d.titulos_cuarto_nivel?.length ? 'la solicitud solo declara títulos de cuarto nivel.'
+      : REGLAS[k]?.aviso?.(String(d[k] ?? ''));
     if (t) res.push(`${etiquetaDe(k)}: ${t}`);
   }
   (d.otras_instituciones || []).forEach((f, i) => { const t = REGLAS.ruc.aviso(String(f.ruc ?? '')); if (t) res.push(`Otra institución ${i + 1}: ${t}`); });

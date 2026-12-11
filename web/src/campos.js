@@ -168,6 +168,7 @@ export const REGLAS = {
   nombres: { filtro: soloLetrasMayus, alSalir: v => v.trim() },
   apellidos: { filtro: soloLetrasMayus, alSalir: v => v.trim() },
   titulo: { filtro: soloLetrasMayus, alSalir: v => conTildes(v.trim()), ayuda: 'Las tildes se agregan solas al salir del campo.' },
+  especialidad: { filtro: soloLetrasMayus, alSalir: v => conTildes(v.trim()), ayuda: 'Título de cuarto nivel (maestría, especialidad). Las tildes se agregan solas.' },
   fecha_nacimiento: { filtro: mascaraFecha, aviso: avisoFecha, teclado: 'numeric', marcador: 'dd/mm/aaaa', max: 10 },
   celular: { filtro: v => v.replace(/[^0-9+*#]/g, ''), aviso: avisoTelefono, teclado: 'tel', max: 15 },
   correo: { filtro: v => v.replace(/[^A-Za-z0-9.!#$%&'*+/=?^_`{|}~@-]/g, ''), aviso: avisoCorreo, teclado: 'email' },

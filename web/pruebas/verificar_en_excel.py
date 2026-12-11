@@ -41,7 +41,7 @@ try:
         doc = pdfium.PdfDocument(pdf)
         paginas = len(doc)
         if carpeta_png:
-            doc[0].render(scale=1.3).to_pil().save(os.path.join(carpeta_png, n.replace(".xlsx", ".png")))
+            doc[0].render(scale=float(os.environ.get("ESCALA", "1.3"))).to_pil().save(os.path.join(carpeta_png, n.replace(".xlsx", ".png")))
         doc.close()
         wb.Close(False)
         ok = not reparado and not errores and fotos == 1 and paginas == 1
