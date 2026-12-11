@@ -1,0 +1,540 @@
+{
+ "_instrucciones": "Mapeo editable. Para cada tipo de licencia: 'hoja_datos' es la hoja donde se escriben los datos (fila 'fila_datos', contando desde 1). Cada elemento de 'columnas' busca la columna cuyo ENCABEZADO (fila 1) contiene el texto indicado (sin importar tildes ni mayúsculas); 'ocurrencia' sirve cuando el mismo encabezado se repite (1 = la primera). 'valor' es el texto a escribir: entre llaves van los campos del PDF, p.ej. {nombres} {apellidos}. Si el valor queda vacío NO se escribe y se conserva lo que tenga la plantilla. Para dejar de llenar una columna, borre su línea. 'numero': true escribe el dato como número si es posible.",
+ "nombre_salida": "{cedula}_{apellidos}_{tipo_corto}.xlsx",
+ "tipos": {
+  "1": {
+   "nombre": "PROFESIONAL",
+   "patron_archivo": "1. LICENCIA OCUPACIONAL PROFESIONAL",
+   "hoja_datos": "LICENCIAA",
+   "fila_datos": 2,
+   "foto": {
+    "hoja": "FORMATO",
+    "rango": "A7:C15",
+    "margen_px": 4
+   },
+   "columnas": [
+    {
+     "encabezado": "CEDULA",
+     "ocurrencia": 1,
+     "valor": "{cedula}"
+    },
+    {
+     "encabezado": "Renovacion",
+     "ocurrencia": 1,
+     "valor": "{renovacion}",
+     "numero": true
+    },
+    {
+     "encabezado": "Nombre",
+     "ocurrencia": 1,
+     "valor": "{nombres} {apellidos}"
+    },
+    {
+     "encabezado": "Profesion",
+     "ocurrencia": 1,
+     "valor": "{titulo}"
+    },
+    {
+     "encabezado": "PRACTICA",
+     "ocurrencia": 1,
+     "valor": "{equipo1_practica}"
+    },
+    {
+     "encabezado": "ENERGIA",
+     "ocurrencia": 1,
+     "valor": "{equipo1_energia}"
+    },
+    {
+     "encabezado": "mA MAXIMO",
+     "ocurrencia": 1,
+     "valor": "{equipo1_ma_maximo}",
+     "numero": true
+    },
+    {
+     "encabezado": "PRACTICA",
+     "ocurrencia": 2,
+     "valor": "{fuente1_practica}"
+    },
+    {
+     "encabezado": "RADIOISOTOPO",
+     "ocurrencia": 1,
+     "valor": "{fuente1_nombre}"
+    },
+    {
+     "encabezado": "ACTIVIDAD MAXIMA",
+     "ocurrencia": 1,
+     "valor": "{fuente1_actividad}"
+    },
+    {
+     "encabezado": "GENERO",
+     "ocurrencia": 1,
+     "valor": "{genero}"
+    },
+    {
+     "encabezado": "FECHA NACIMIENTO",
+     "ocurrencia": 1,
+     "valor": "{fecha_nacimiento}",
+     "fecha": true
+    },
+    {
+     "encabezado": "DIRECCION",
+     "ocurrencia": 1,
+     "valor": "{direccion}"
+    },
+    {
+     "encabezado": "CIUDAD",
+     "ocurrencia": 1,
+     "valor": "{ciudad}"
+    },
+    {
+     "encabezado": "PROVINCIA",
+     "ocurrencia": 1,
+     "valor": "{provincia}"
+    },
+    {
+     "encabezado": "TELEFONO",
+     "ocurrencia": 1,
+     "valor": "{celular}"
+    },
+    {
+     "encabezado": "CORREO",
+     "ocurrencia": 1,
+     "valor": "{correo}"
+    }
+   ]
+  },
+  "2": {
+   "nombre": "ESPECIALISTA",
+   "patron_archivo": "2. LICENCIA OCUPACIONAL ESPECIALISTA",
+   "hoja_datos": "LICENCIAA",
+   "fila_datos": 2,
+   "foto": {
+    "hoja": "FORMATO",
+    "rango": "A9:C17",
+    "margen_px": 4
+   },
+   "columnas": [
+    {
+     "encabezado": "CEDULA",
+     "ocurrencia": 1,
+     "valor": "{cedula}"
+    },
+    {
+     "encabezado": "Renovacion",
+     "ocurrencia": 1,
+     "valor": "{renovacion}",
+     "numero": true
+    },
+    {
+     "encabezado": "Nombre",
+     "ocurrencia": 1,
+     "valor": "{nombres} {apellidos}"
+    },
+    {
+     "encabezado": "Profesion",
+     "ocurrencia": 1,
+     "valor": "{titulo}"
+    },
+    {
+     "encabezado": "Codigo",
+     "ocurrencia": 1,
+     "valor": "{codigo}"
+    },
+    {
+     "encabezado": "PRACTICA",
+     "ocurrencia": 1,
+     "valor": "{equipo1_practica}"
+    },
+    {
+     "encabezado": "INSTITUCION",
+     "ocurrencia": 1,
+     "valor": "{institucion1}"
+    },
+    {
+     "encabezado": "INSTITUCION",
+     "ocurrencia": 2,
+     "valor": "{institucion2}"
+    },
+    {
+     "encabezado": "INSTITUCION",
+     "ocurrencia": 3,
+     "valor": "{institucion3}"
+    },
+    {
+     "encabezado": "INSTITUCION",
+     "ocurrencia": 4,
+     "valor": "{institucion4}"
+    },
+    {
+     "encabezado": "INSTITUCION",
+     "ocurrencia": 5,
+     "valor": "{institucion5}"
+    },
+    {
+     "encabezado": "INSTITUCION",
+     "ocurrencia": 6,
+     "valor": "{institucion6}"
+    },
+    {
+     "encabezado": "INSTITUCION",
+     "ocurrencia": 7,
+     "valor": "{institucion7}"
+    },
+    {
+     "encabezado": "INSTITUCION",
+     "ocurrencia": 8,
+     "valor": "{institucion8}"
+    },
+    {
+     "encabezado": "GENERO",
+     "ocurrencia": 1,
+     "valor": "{genero}"
+    },
+    {
+     "encabezado": "FECHA NACIMIENTO",
+     "ocurrencia": 1,
+     "valor": "{fecha_nacimiento}",
+     "fecha": true
+    },
+    {
+     "encabezado": "DIRECCION",
+     "ocurrencia": 1,
+     "valor": "{direccion}"
+    },
+    {
+     "encabezado": "CIUDAD",
+     "ocurrencia": 1,
+     "valor": "{ciudad}"
+    },
+    {
+     "encabezado": "PROVINCIA",
+     "ocurrencia": 1,
+     "valor": "{provincia}"
+    },
+    {
+     "encabezado": "TELEFONO",
+     "ocurrencia": 1,
+     "valor": "{celular}"
+    },
+    {
+     "encabezado": "CORREO",
+     "ocurrencia": 1,
+     "valor": "{correo}"
+    }
+   ]
+  },
+  "3": {
+   "nombre": "AUXILIAR",
+   "patron_archivo": "3. LICENCIA OCUPACIONAL AUXILIAR",
+   "hoja_datos": "LICENCIAA",
+   "fila_datos": 2,
+   "foto": {
+    "hoja": "FORMATO",
+    "rango": "A8:C14",
+    "margen_px": 4
+   },
+   "columnas": [
+    {
+     "encabezado": "CEDULA",
+     "ocurrencia": 1,
+     "valor": "{cedula}"
+    },
+    {
+     "encabezado": "Renovacion",
+     "ocurrencia": 1,
+     "valor": "{renovacion}",
+     "numero": true
+    },
+    {
+     "encabezado": "Nombre",
+     "ocurrencia": 1,
+     "valor": "{nombres} {apellidos}"
+    },
+    {
+     "encabezado": "Profesion",
+     "ocurrencia": 1,
+     "valor": "{titulo}"
+    },
+    {
+     "encabezado": "PRACTICA",
+     "ocurrencia": 1,
+     "valor": "{equipo1_practica}"
+    },
+    {
+     "encabezado": "ENERGIA",
+     "ocurrencia": 1,
+     "valor": "{equipo1_energia}"
+    },
+    {
+     "encabezado": "mA MAXIMO",
+     "ocurrencia": 1,
+     "valor": "{equipo1_ma_maximo}",
+     "numero": true
+    },
+    {
+     "encabezado": "PRACTICA",
+     "ocurrencia": 2,
+     "valor": "{fuente1_practica}"
+    },
+    {
+     "encabezado": "RADIOISOTOPO",
+     "ocurrencia": 1,
+     "valor": "{fuente1_nombre}"
+    },
+    {
+     "encabezado": "ACTIVIDAD MAXIMA",
+     "ocurrencia": 1,
+     "valor": "{fuente1_actividad}"
+    },
+    {
+     "encabezado": "GENERO",
+     "ocurrencia": 1,
+     "valor": "{genero}"
+    },
+    {
+     "encabezado": "FECHA NACIMIENTO",
+     "ocurrencia": 1,
+     "valor": "{fecha_nacimiento}",
+     "fecha": true
+    },
+    {
+     "encabezado": "DIRECCION",
+     "ocurrencia": 1,
+     "valor": "{direccion}"
+    },
+    {
+     "encabezado": "CIUDAD",
+     "ocurrencia": 1,
+     "valor": "{ciudad}"
+    },
+    {
+     "encabezado": "PROVINCIA",
+     "ocurrencia": 1,
+     "valor": "{provincia}"
+    },
+    {
+     "encabezado": "TELEFONO",
+     "ocurrencia": 1,
+     "valor": "{celular}"
+    },
+    {
+     "encabezado": "CORREO",
+     "ocurrencia": 1,
+     "valor": "{correo}"
+    }
+   ]
+  },
+  "4": {
+   "nombre": "MANTENIMIENTO",
+   "patron_archivo": "4. LICENCIA OCUPACIONAL MANTENIMIENTO",
+   "hoja_datos": "LICENCIAA",
+   "fila_datos": 2,
+   "foto": {
+    "hoja": "FORMATO",
+    "rango": "A10:C18",
+    "margen_px": 4
+   },
+   "columnas": [
+    {
+     "encabezado": "CEDULA",
+     "ocurrencia": 1,
+     "valor": "{cedula}"
+    },
+    {
+     "encabezado": "Renovacion",
+     "ocurrencia": 1,
+     "valor": "{renovacion}",
+     "numero": true
+    },
+    {
+     "encabezado": "Nombre",
+     "ocurrencia": 1,
+     "valor": "{nombres} {apellidos}"
+    },
+    {
+     "encabezado": "Profesion",
+     "ocurrencia": 1,
+     "valor": "{titulo}"
+    },
+    {
+     "encabezado": "PRACTICA",
+     "ocurrencia": 1,
+     "valor": "{equipo1_practica}"
+    },
+    {
+     "encabezado": "INSTITUCION DONDE",
+     "ocurrencia": 1,
+     "valor": "{institucion1}"
+    },
+    {
+     "encabezado": "ENERGIA MAXIMA",
+     "ocurrencia": 1,
+     "valor": "{equipo1_energia}"
+    },
+    {
+     "encabezado": "mA MAXIMO",
+     "ocurrencia": 1,
+     "valor": "{equipo1_ma_maximo}",
+     "numero": true
+    },
+    {
+     "encabezado": "PRACTICA",
+     "ocurrencia": 2,
+     "valor": "{fuente1_practica}"
+    },
+    {
+     "encabezado": "RADIOISOTOPO",
+     "ocurrencia": 1,
+     "valor": "{fuente1_nombre}"
+    },
+    {
+     "encabezado": "ACTIVIDAD MAXIMA",
+     "ocurrencia": 1,
+     "valor": "{fuente1_actividad}"
+    },
+    {
+     "encabezado": "GENERO",
+     "ocurrencia": 1,
+     "valor": "{genero}"
+    },
+    {
+     "encabezado": "FECHA NACIMIENTO",
+     "ocurrencia": 1,
+     "valor": "{fecha_nacimiento}",
+     "fecha": true
+    },
+    {
+     "encabezado": "DIRECCION",
+     "ocurrencia": 1,
+     "valor": "{direccion}"
+    },
+    {
+     "encabezado": "CIUDAD",
+     "ocurrencia": 1,
+     "valor": "{ciudad}"
+    },
+    {
+     "encabezado": "PROVINCIA",
+     "ocurrencia": 1,
+     "valor": "{provincia}"
+    },
+    {
+     "encabezado": "TELEFONO",
+     "ocurrencia": 1,
+     "valor": "{celular}"
+    },
+    {
+     "encabezado": "CORREO",
+     "ocurrencia": 1,
+     "valor": "{correo}"
+    }
+   ]
+  },
+  "5": {
+   "nombre": "OSR",
+   "patron_archivo": "5.- AUTORIZACION OSR",
+   "hoja_datos": "LICENCIAA",
+   "fila_datos": 2,
+   "foto": {
+    "hoja": "FORMATO",
+    "rango": "A10:C18",
+    "margen_px": 4
+   },
+   "columnas": [
+    {
+     "encabezado": "CEDULA",
+     "ocurrencia": 1,
+     "valor": "{cedula}"
+    },
+    {
+     "encabezado": "Renovacion",
+     "ocurrencia": 1,
+     "valor": "{renovacion}",
+     "numero": true
+    },
+    {
+     "encabezado": "Nombre",
+     "ocurrencia": 1,
+     "valor": "{nombres} {apellidos}"
+    },
+    {
+     "encabezado": "Profesion",
+     "ocurrencia": 1,
+     "valor": "{titulo}"
+    },
+    {
+     "encabezado": "INSTITUCION",
+     "ocurrencia": 1,
+     "valor": "{institucion1}"
+    },
+    {
+     "encabezado": "PRACTICA",
+     "ocurrencia": 1,
+     "valor": "{equipo1_practica}"
+    },
+    {
+     "encabezado": "ENERGIA",
+     "ocurrencia": 1,
+     "valor": "{equipo1_energia}"
+    },
+    {
+     "encabezado": "mA MAXIMO",
+     "ocurrencia": 1,
+     "valor": "{equipo1_ma_maximo}",
+     "numero": true
+    },
+    {
+     "encabezado": "PRACTICA",
+     "ocurrencia": 2,
+     "valor": "{fuente1_practica}"
+    },
+    {
+     "encabezado": "RADIOISOTOPO",
+     "ocurrencia": 1,
+     "valor": "{fuente1_nombre}"
+    },
+    {
+     "encabezado": "ACTIVIDAD MAXIMA",
+     "ocurrencia": 1,
+     "valor": "{fuente1_actividad}"
+    },
+    {
+     "encabezado": "GENERO",
+     "ocurrencia": 1,
+     "valor": "{genero}"
+    },
+    {
+     "encabezado": "FECHA NACIMIENTO",
+     "ocurrencia": 1,
+     "valor": "{fecha_nacimiento}",
+     "fecha": true
+    },
+    {
+     "encabezado": "DIRECCION",
+     "ocurrencia": 1,
+     "valor": "{direccion}"
+    },
+    {
+     "encabezado": "CIUDAD",
+     "ocurrencia": 1,
+     "valor": "{ciudad}"
+    },
+    {
+     "encabezado": "PROVINCIA",
+     "ocurrencia": 1,
+     "valor": "{provincia}"
+    },
+    {
+     "encabezado": "TELEFONO",
+     "ocurrencia": 1,
+     "valor": "{celular}"
+    },
+    {
+     "encabezado": "CORREO",
+     "ocurrencia": 1,
+     "valor": "{correo}"
+    }
+   ]
+  }
+ }
+}

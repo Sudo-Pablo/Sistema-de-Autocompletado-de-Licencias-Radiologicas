@@ -1,0 +1,30 @@
+# ---- DATOS PERSONALES: nunca subir a GitHub ----
+Licencias_reales_de_prueba/
+salida_prueba/
+salida/
+*.pdf
+*.jpg
+*.jpeg
+*.png
+*.zip
+
+# ---- copias y temporales ----
+plantillas_respaldo_*/
+~$*
+.abacus.donotdelete
+*.tmp
+.DS_Store
+Thumbs.db
+
+# ---- Python ----
+.venv/
+__pycache__/
+build/
+dist/
+*.spec
+preferencias.json
+
+# ---- versión web ----
+web/node_modules/
+web/distribucion/
+web/test-results/

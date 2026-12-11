@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Sin conexión a internet: la página no puede enviar ni descargar nada; todo se procesa en este equipo. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:; worker-src blob:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Autorrelleno de Licencias Ocupacionales</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b5d4b'/%3E%3Cpath d='M9 7h10l5 5v13H9z' fill='%23fff'/%3E%3Cpath d='M12 17h9M12 21h9M12 13h5' stroke='%230b5d4b' stroke-width='2'/%3E%3C/svg%3E">
+<style>/*ESTILOS*/</style>
+</head>
+<body>
+<header class="cabecera">
+  <div class="cabecera-in">
+    <div>
+      <h1>Autorrelleno de Licencias Ocupacionales</h1>
+      <p class="sub">Dirección de Licenciamiento y Protección Radiológica · Ministerio de Ambiente y Energía</p>
+    </div>
+    <p class="privado" title="La página no tiene conexión a internet: el PDF, la foto y la licencia se procesan solo en este computador.">
+      <span class="punto"></span> Funciona sin internet · los datos no salen de este equipo
+    </p>
+  </div>
+</header>
+
+<main>
+  <noscript><p class="error">Esta herramienta necesita JavaScript activado en el navegador.</p></noscript>
+
+  <section class="paso" id="paso1">
+    <h2><span class="num">1</span> Oficina técnica</h2>
+    <div class="oficinas" role="radiogroup" aria-label="Oficina técnica">
+      <label><input type="radio" name="oficina" value="OTC"> <b>OTC</b> Cuenca</label>
+      <label><input type="radio" name="oficina" value="OTG"> <b>OTG</b> Guayaquil</label>
+      <label><input type="radio" name="oficina" value="OTQ"> <b>OTQ</b> Quito</label>
+    </div>
+    <p class="ayuda">Se recuerda en este navegador para la próxima vez.</p>
+  </section>
+
+  <section class="paso" id="paso2">
+    <h2><span class="num">2</span> Expediente</h2>
+    <div class="zona" id="zona" tabindex="0">
+      <p class="zona-titulo">Arrastre aquí la carpeta del expediente,<br>o el PDF de la solicitud junto con la fotografía</p>
+      <div class="zona-botones">
+        <label class="boton secundario">Elegir archivos…<input type="file" id="elegirArchivos" multiple accept=".pdf,.jpg,.jpeg,.png,.zip,application/pdf,image/jpeg,image/png,application/zip" hidden></label>
+        <label class="boton secundario">Elegir carpeta…<input type="file" id="elegirCarpeta" webkitdirectory multiple hidden></label>
+      </div>
+      <p class="ayuda">PDF de solicitud de GOB.EC + foto (.jpg, .png o dentro de un .zip)</p>
+    </div>
+    <p class="estado" id="estado" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="paso oculto" id="paso3">
+    <h2><span class="num">3</span> Revisar los datos</h2>
+    <div class="resumen">
+      <figure class="foto">
+        <div class="foto-marco" id="fotoMarco"><span>Sin fotografía</span></div>
+        <figcaption>
+          <label class="enlace">Cambiar foto…<input type="file" id="cambiarFoto" accept=".jpg,.jpeg,.png,.zip,image/jpeg,image/png" hidden></label>
+          <button type="button" class="enlace oculto" id="quitarFoto">Quitar</button>
+        </figcaption>
+      </figure>
+      <div class="resumen-datos">
+        <p class="archivo-pdf" id="archivoPdf"></p>
+        <label class="campo-tipo">Tipo de licencia
+          <select id="tipo">
+            <option value="1">1. Profesional A</option>
+            <option value="2">2. Especialista</option>
+            <option value="3">3. Auxiliar tipo B</option>
+            <option value="4">4. Mantenimiento</option>
+            <option value="5">5. Oficial de Seguridad Radiológica (OSR)</option>
+          </select>
+        </label>
+        <p class="ayuda" id="tipoAyuda"></p>
+        <p class="plantilla" id="plantilla"></p>
+      </div>
+    </div>
+
+    <div class="avisos oculto" id="avisos"></div>
+
+    <h3>Datos que van a la licencia</h3>
+    <p class="ayuda">Puede corregir cualquier valor antes de generar el Excel.</p>
+    <div id="camposPrincipales" class="grilla-campos"></div>
+    <div id="listas"></div>
+    <details class="otros">
+      <summary>Otros datos leídos del PDF</summary>
+      <div id="camposOtros" class="grilla-campos"></div>
+    </details>
+  </section>
+
+  <section class="paso oculto" id="paso4">
+    <h2><span class="num">4</span> Generar la licencia</h2>
+    <div class="nota-revisores">
+      <b>Quedan para los revisores:</b> fechas de emisión, actualización y expiración, especialidad y firmas.
+      La herramienta no los llena.
+    </div>
+    <details class="vista" id="vista">
+      <summary>Ver las celdas que se van a llenar (<span id="numCeldas">0</span>)</summary>
+      <table><thead><tr><th>Columna</th><th>Encabezado</th><th>Valor</th></tr></thead><tbody id="tablaVista"></tbody></table>
+    </details>
+    <div class="acciones">
+      <button type="button" class="boton principal" id="generar">Generar licencia Excel</button>
+      <span class="nombre-salida" id="nombreSalida"></span>
+    </div>
+    <p class="estado" id="estadoGenerar" role="status" aria-live="polite"></p>
+  </section>
+</main>
+
+<footer class="pie">
+  <span id="version"></span> · Si un dato no se lee bien, corríjalo en el paso 3. Ante cualquier duda, revise siempre el PDF original.
+</footer>
+<script>/*PROGRAMA*/</script>
+</body>
+</html>

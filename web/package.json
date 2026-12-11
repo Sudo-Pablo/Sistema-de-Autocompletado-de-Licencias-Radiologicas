@@ -1,0 +1,21 @@
+{
+  "name": "autorrelleno-licencias-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Autorrelleno de licencias ocupacionales: versión web que funciona 100% en el navegador",
+  "scripts": {
+    "build": "node construir.js",
+    "prueba-extractor": "node pruebas/comparar_extractor.js",
+    "prueba-excel": "node pruebas/prueba_llenado.js"
+  },
+  "dependencies": {
+    "exceljs": "4.4.0",
+    "jszip": "3.10.2",
+    "pdfjs-dist": "6.5.438"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "^1.66.0"
+  },
+  "type": "module"
+}

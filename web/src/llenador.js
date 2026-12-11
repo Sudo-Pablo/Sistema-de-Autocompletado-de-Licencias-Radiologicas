@@ -1,0 +1,301 @@
+// Llenado de la plantilla Excel con ExcelJS. Traducción de llenador.py + correcciones necesarias para ExcelJS.
+// No depende del navegador: recibe la plantilla y la foto ya leídas (las pruebas lo ejecutan en Node).
+import { norm } from './extractor.js';
+
+export const TIPOS_PDF = { profesional: '1', especialista: '2', auxiliar: '3', mantenimiento: '4', osr: '5' };
+const VACIOS = new Set(['', 'na', 'n/a', '{vacio}', 'ninguno', 'no aplica', '-']);
+const EMU_POR_PX = 9525;
+
+export function tipoDesdePdf(datos) {
+  const t = norm(datos.tipo_licencia || '');
+  for (const [k, v] of Object.entries(TIPOS_PDF)) if (t.includes(k)) return v;
+  return null;
+}
+
+/** Elige la plantilla: nombre que empieza con el patrón del tipo y contiene la oficina; prefiere .xlsx. */
+export function buscarPlantilla(nombres, mapeoTipo, oficina) {
+  const pat = norm(mapeoTipo.patron_archivo);
+  const cand = [...nombres].sort().filter(f => norm(f).startsWith(pat) && norm(f).includes(norm(oficina)) && !f.startsWith('~$'));
+  const f = cand.find(x => x.toLowerCase().endsWith('.xlsx'));
+  if (!f) throw new Error(`No se encontró la plantilla '${mapeoTipo.patron_archivo}' para ${oficina}`);
+  return f;
+}
+
+const vacio = x => VACIOS.has(norm(String(x)).trim());
+
+/** Campos planos disponibles para las plantillas {campo} del mapeo. */
+export function variables(datos, mapeoTipo) {
+  const v = {};
+  for (const [k, x] of Object.entries(datos)) if (!Array.isArray(x)) v[k] = vacio(x) ? '' : String(x);
+  for (const [lista, pref] of [['equipos', 'equipo'], ['fuentes', 'fuente'], ['cursos', 'curso']]) {
+    (datos[lista] || []).forEach((el, i) => {
+      for (const [k, x] of Object.entries(el)) v[`${pref}${i + 1}_${k}`] = vacio(x) ? '' : String(x);
+    });
+  }
+  const inst = [datos.inst_razon_social || '', ...(datos.otras_instituciones || []).map(o => o.razon_social || '')];
+  inst.filter(Boolean).forEach((nom, i) => { v[`institucion${i + 1}`] = nom; });
+  v.tipo_corto = mapeoTipo.nombre || '';
+  return v;
+}
+
+/** "{nombres} {apellidos}" -> texto. Si todos los campos están vacíos devuelve "". */
+export function rellenar(plantilla, v) {
+  const campos = [...plantilla.matchAll(/\{([^{}]+)\}/g)].map(m => m[1]);
+  if (campos.length && campos.every(c => !(v[c] || ''))) return '';
+  return plantilla.replace(/\{([^{}]+)\}/g, (_, c) => v[c] || '').trim();
+}
+
+export function nombreArchivo(mapeo, v) {
+  const n = rellenar(mapeo.nombre_salida || '{cedula}_{apellidos}_{tipo_corto}.xlsx', v);
+  return n.replace(/[\\/:*?"<>|]+/g, '').replace(/ /g, '_');
+}
+
+/** Devuelve [[índice_columna, definición], ...] buscando el encabezado por texto (sin tildes ni mayúsculas). */
+export function resolverColumnas(encabezados, columnas) {
+  const enc = encabezados.map(h => norm(String(h ?? '')).trim());
+  const res = [], faltan = [];
+  for (const c of columnas) {
+    const buscado = norm(c.encabezado).trim();
+    const idx = enc.map((h, i) => (h.includes(buscado) ? i : -1)).filter(i => i >= 0);
+    const oc = parseInt(c.ocurrencia || 1, 10);
+    if (idx.length >= oc) res.push([idx[oc - 1], c]); else faltan.push(c.encabezado);
+  }
+  return [res, faltan];
+}
+
+export function valorCelda(c, v) {
+  const val = rellenar(c.valor, v);
+  if (val && c.numero) {
+    if (val.includes('.') ? /^\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?\s*$/.test(val) : /^\s*[+-]?\d+\s*$/.test(val)) return Number(val);
+  }
+  return val;
+}
+
+/** Texto de fecha -> Date (UTC) o el mismo texto si no se reconoce. */
+export function aFecha(val) {
+  const s = val.trim().slice(0, 10);
+  let m = s.match(/^(\d{4})([-/])(\d{1,2})\2(\d{1,2})$/);
+  if (m) return fechaValida(+m[1], +m[3], +m[4]) || val;
+  m = s.match(/^(\d{1,2})([-/])(\d{1,2})\2(\d{4})$/);
+  if (m) return fechaValida(+m[4], +m[3], +m[1]) || val;
+  return val;
+}
+function fechaValida(a, me, d) {
+  const f = new Date(Date.UTC(a, me - 1, d));
+  return f.getUTCFullYear() === a && f.getUTCMonth() === me - 1 && f.getUTCDate() === d ? f : null;
+}
+
+const textoCelda = val => (typeof val === 'string' ? val
+  : val && val.richText ? val.richText.map(r => r.text).join('') : null);
+
+/**
+ * Calcula qué se escribirá (sin modificar nada): sirve para la vista previa y para llenar.
+ * Devuelve { escrituras: [{col, encabezado, valor, formato}], avisos }
+ */
+export function planificar(ws, mt, v) {
+  const fila = parseInt(mt.fila_datos, 10);
+  const encabezados = [];
+  ws.getRow(1).eachCell({ includeEmpty: true }, (c, n) => { encabezados[n - 1] = textoCelda(c.value) ?? (c.value ?? ''); });
+  for (let i = 0; i < encabezados.length; i++) if (encabezados[i] === undefined) encabezados[i] = '';
+  const [cols, faltan] = resolverColumnas(encabezados, mt.columnas);
+  const avisos = faltan.map(f => `Encabezado no encontrado en la plantilla: ${f}`);
+  const escrituras = [];
+  for (const [col, c] of cols) {
+    const celda = ws.getCell(fila, col + 1);
+    let val = valorCelda(c, v), formato = null;
+    if (val === '') {
+      const previo = textoCelda(celda.value);
+      if (previo && previo.trim() && !previo.startsWith('=') && ![...previo.trim().toUpperCase()].every(ch => 'X\n '.includes(ch))) {
+        avisos.push(`La columna '${String(encabezados[col]).trim()}' no tiene dato en el PDF y conserva el valor de ejemplo de la plantilla: '${previo.trim().slice(0, 40)}'. Revíselo.`);
+      }
+      continue;
+    }
+    if (c.fecha && typeof val === 'string') {
+      const f = aFecha(val);
+      if (f instanceof Date) { val = f; formato = 'DD/MM/YYYY'; }
+    }
+    if (typeof val === 'string' && /^0\d+$/.test(val)) formato = '@'; // conserva ceros a la izquierda
+    escrituras.push({ col: col + 1, fila, encabezado: String(encabezados[col]).replace(/\s+/g, ' ').trim(), valor: val, formato });
+  }
+  return { escrituras, avisos };
+}
+
+// ----------------------------------------------------------------------------- correcciones para ExcelJS
+/** Antes de guardar: limpiar lo que ExcelJS escribiría mal. */
+function prepararLibro(ExcelJS, wb) {
+  // Resultados en caché de fórmulas: ExcelJS escribe <v>NaN</v> y Excel rechaza el archivo. Excel recalcula al abrir.
+  wb.eachSheet(h => h.eachRow({ includeEmpty: false }, r => r.eachCell(c => {
+    if (c.type === ExcelJS.ValueType.Formula) {
+      const val = c.value;
+      c.value = val.sharedFormula ? { sharedFormula: val.sharedFormula } : { formula: val.formula };
+    }
+  })));
+  // Nombres definidos que apuntan a libros externos inexistentes: ExcelJS quita el vínculo y el nombre queda roto.
+  wb.definedNames.model = wb.definedNames.model.filter(n => !n.ranges.some(r => r.includes('[')));
+  wb.calcProperties.fullCalcOnLoad = true;
+}
+
+const NS_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const TIPOS_IMG = { jpeg: 'image/jpeg', jpg: 'image/jpeg', png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', emf: 'image/x-emf', wmf: 'image/x-wmf' };
+const leer = (zip, ruta) => (zip.file(ruta) ? zip.file(ruta).async('string') : Promise.resolve(null));
+const resolverRuta = (base, destino) => {
+  if (destino.startsWith('/')) return destino.slice(1);
+  const partes = base.split('/').slice(0, -1);
+  for (const p of destino.split('/')) { if (p === '..') partes.pop(); else if (p !== '.') partes.push(p); }
+  return partes.join('/');
+};
+const relsDe = ruta => ruta.replace(/([^/]+)$/, '_rels/$1.rels');
+const relaciones = xml => [...(xml || '').matchAll(/<Relationship\b[^>]*>/g)].map(m => ({
+  id: (m[0].match(/\bId="([^"]+)"/) || [])[1], tipo: (m[0].match(/\bType="([^"]+)"/) || [])[1], destino: (m[0].match(/\bTarget="([^"]+)"/) || [])[1],
+}));
+
+async function rutasHojas(zip) {
+  const wbXml = await leer(zip, 'xl/workbook.xml');
+  const rels = relaciones(await leer(zip, 'xl/_rels/workbook.xml.rels'));
+  const res = {};
+  for (const m of wbXml.matchAll(/<sheet\b[^>]*>/g)) {
+    const nombre = (m[0].match(/\bname="([^"]+)"/) || [])[1];
+    const id = (m[0].match(/\br:id="([^"]+)"/) || [])[1];
+    const rel = rels.find(r => r.id === id);
+    if (nombre && rel) res[nombre] = resolverRuta('xl/workbook.xml', rel.destino);
+  }
+  return res;
+}
+
+async function asegurarTipo(zip, ext, tipo) {
+  const ct = await leer(zip, '[Content_Types].xml');
+  if (new RegExp(`<Default Extension="${ext}"`, 'i').test(ct)) return;
+  zip.file('[Content_Types].xml', ct.replace(/(<Types[^>]*>)/, `$1<Default Extension="${ext}" ContentType="${tipo}"/>`));
+}
+
+/** Después de guardar: corrige el archivo generado tomando la plantilla original como referencia. */
+async function postProcesar(JSZip, bufSalida, bufPlantilla) {
+  const zip = await JSZip.loadAsync(bufSalida);
+  const orig = await JSZip.loadAsync(bufPlantilla);
+
+  // a) Área de impresión: ExcelJS escribe $A1:$I34 (Excel no la reconoce) -> $A$1:$I$34
+  const wbXml = await leer(zip, 'xl/workbook.xml');
+  zip.file('xl/workbook.xml', wbXml.replace(/(<definedName [^>]*_xlnm\.Print_(?:Area|Titles)[^>]*>)([^<]*)(<\/definedName>)/g,
+    (_, a, ref, b) => a + ref.replace(/\$?([A-Z]{1,3})\$?(\d+)/g, '$$$1$$$2') + b));
+
+  // b) Fuente por defecto: ExcelJS la marca como "del tema" (Arial en estas plantillas) y ensancha las columnas
+  const st = await leer(zip, 'xl/styles.xml');
+  zip.file('xl/styles.xml', st.replace(/(<fonts[^>]*>\s*<font>)([\s\S]*?)(<\/font>)/, (_, a, f, b) => a + f.replace(/<scheme [^>]*\/>/, '') + b));
+
+  // c) Imágenes de encabezado y pie de página (VML): ExcelJS las pierde; se copian desde la plantilla
+  const hojasOrig = await rutasHojas(orig), hojasSal = await rutasHojas(zip);
+  let k = 0;
+  for (const [nombre, rutaO] of Object.entries(hojasOrig)) {
+    const xmlO = await leer(orig, rutaO);
+    const m = xmlO && xmlO.match(/<legacyDrawingHF\b[^>]*r:id="([^"]+)"/);
+    const rutaS = hojasSal[nombre];
+    if (!m || !rutaS) continue;
+    const relO = relaciones(await leer(orig, relsDe(rutaO))).find(r => r.id === m[1]);
+    if (!relO) continue;
+    k++;
+    const vmlO = resolverRuta(rutaO, relO.destino);
+    const vmlS = `xl/drawings/vmlDrawingHF${k}.vml`;
+    zip.file(vmlS, await orig.file(vmlO).async('uint8array'));
+    let relsVml = await leer(orig, relsDe(vmlO));
+    if (relsVml) {
+      for (const r of relaciones(relsVml)) {
+        if (!/\/image$/.test(r.tipo || '')) continue;
+        const imgO = resolverRuta(vmlO, r.destino);
+        const ext = imgO.split('.').pop().toLowerCase();
+        const imgS = `xl/media/hf${k}_${imgO.split('/').pop()}`;
+        zip.file(imgS, await orig.file(imgO).async('uint8array'));
+        relsVml = relsVml.replace(`Target="${r.destino}"`, `Target="../media/${imgS.split('/').pop()}"`);
+        await asegurarTipo(zip, ext, TIPOS_IMG[ext] || 'image/' + ext);
+      }
+      zip.file(relsDe(vmlS), relsVml);
+    }
+    await asegurarTipo(zip, 'vml', 'application/vnd.openxmlformats-officedocument.vmlDrawing');
+    const rutaRels = relsDe(rutaS);
+    const idHF = `rIdHF${k}`;
+    const nuevaRel = `<Relationship Id="${idHF}" Type="${NS_REL}/vmlDrawing" Target="../drawings/vmlDrawingHF${k}.vml"/>`;
+    const relsS = await leer(zip, rutaRels);
+    zip.file(rutaRels, relsS ? relsS.replace('</Relationships>', nuevaRel + '</Relationships>')
+      : `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${nuevaRel}</Relationships>`);
+    let xmlS = (await leer(zip, rutaS)).replace(/<legacyDrawingHF\b[^>]*\/>/g, '');
+    if (!/xmlns:r=/.test(xmlS.slice(0, 1000))) xmlS = xmlS.replace('<worksheet ', `<worksheet xmlns:r="${NS_REL}" `);
+    const elem = `<legacyDrawingHF r:id="${idHF}"/>`;
+    const sig = xmlS.search(/<(picture|oleObjects|controls|webPublishItems|tableParts|extLst)\b/);
+    xmlS = sig >= 0 ? xmlS.slice(0, sig) + elem + xmlS.slice(sig) : xmlS.replace('</worksheet>', elem + '</worksheet>');
+    zip.file(rutaS, xmlS);
+  }
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+// ----------------------------------------------------------------------------- foto
+const letraANum = l => [...l].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
+const pxCol = (ws, c) => Math.trunc((ws.getColumn(c).width || 8.43) * 7 + 5);
+const pxFila = (ws, f) => Math.trunc((ws.getRow(f).height || 15) * 4 / 3);
+
+/** Tamaño de dibujo de la foto dentro del rango (mantiene proporción). Lo usa también el navegador para reducir la imagen. */
+export function medidasFoto(ws, cfg, anchoImg, altoImg) {
+  const m = cfg.rango.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/);
+  const [c1, f1, c2, f2] = [letraANum(m[1]), +m[2], letraANum(m[3]), +m[4]];
+  const mg = parseInt(cfg.margen_px ?? 4, 10);
+  let ancho = -2 * mg, alto = -2 * mg;
+  for (let c = c1; c <= c2; c++) ancho += pxCol(ws, c);
+  for (let f = f1; f <= f2; f++) alto += pxFila(ws, f);
+  const esc = Math.min(ancho / anchoImg, alto / altoImg);
+  const w2 = Math.max(1, Math.trunc(anchoImg * esc)), h2 = Math.max(1, Math.trunc(altoImg * esc));
+  let dx = mg + Math.trunc((ancho - w2) / 2), dy = mg + Math.trunc((alto - h2) / 2), col = c1 - 1, fila = f1 - 1;
+  while (dx >= pxCol(ws, col + 1) && col + 1 < c2) { dx -= pxCol(ws, col + 1); col++; }
+  while (dy >= pxFila(ws, fila + 1) && fila + 1 < f2) { dy -= pxFila(ws, fila + 1); fila++; }
+  return { w2, h2, dx, dy, col, fila };
+}
+
+// ----------------------------------------------------------------------------- llenado completo
+/**
+ * Crea la copia llena de la plantilla.
+ * @param libs {ExcelJS, JSZip}
+ * @param plantilla Uint8Array/ArrayBuffer del .xlsx (no se modifica)
+ * @param foto null o {datos: Uint8Array, extension: 'jpeg'|'png', ancho, alto} (ya reducida/rotada si hace falta)
+ * @returns {archivo: Uint8Array, nombre, avisos, escrituras}
+ */
+export async function llenar(libs, { datos, tipo, mapeo, plantilla, foto }) {
+  const { ExcelJS, JSZip } = libs;
+  const mt = mapeo.tipos[String(tipo)];
+  const v = variables(datos, mt);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(plantilla);
+  prepararLibro(ExcelJS, wb);
+  const ws = wb.getWorksheet(mt.hoja_datos);
+  const { escrituras, avisos } = planificar(ws, mt, v);
+  avisos.unshift('Fechas de emisión/actualización/expiración, especialidad y firmantes NO se llenan: se conservan los de la plantilla. Revíselas.');
+  for (const e of escrituras) {
+    const celda = ws.getCell(e.fila, e.col);
+    celda.value = e.valor;
+    // copia del estilo: ExcelJS comparte objetos de estilo entre celdas y cambiar uno contagia a los demás
+    if (e.formato) celda.style = { ...celda.style, numFmt: e.formato };
+  }
+  if (foto) {
+    try {
+      const cfg = mt.foto || {};
+      if (!cfg.rango) avisos.push('El mapeo no define la posición de la foto');
+      else {
+        const wf = wb.getWorksheet(cfg.hoja || 'FORMATO');
+        const { w2, h2, dx, dy, col, fila } = medidasFoto(wf, cfg, foto.ancho, foto.alto);
+        const id = wb.addImage({ buffer: foto.datos, extension: foto.extension });
+        wf.addImage(id, { tl: { nativeCol: col, nativeColOff: dx * EMU_POR_PX, nativeRow: fila, nativeRowOff: dy * EMU_POR_PX },
+          ext: { width: w2, height: h2 } });
+      }
+    } catch (e) {
+      avisos.push(`No se pudo insertar la fotografía: ${e.message}`);
+    }
+  } else {
+    avisos.push('No se indicó fotografía: la licencia queda sin foto.');
+  }
+  const archivo = await postProcesar(JSZip, await wb.xlsx.writeBuffer(), plantilla);
+  return { archivo, nombre: nombreArchivo(mapeo, v), avisos, escrituras };
+}
+
+/** Vista previa sin generar el archivo: qué columnas se llenarán con qué valores. */
+export async function vistaPrevia(libs, { datos, tipo, mapeo, plantilla }) {
+  const mt = mapeo.tipos[String(tipo)];
+  const wb = new libs.ExcelJS.Workbook();
+  await wb.xlsx.load(plantilla);
+  return planificar(wb.getWorksheet(mt.hoja_datos), mt, variables(datos, mt));
+}
