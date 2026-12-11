@@ -78,7 +78,9 @@ class _Def(dict):
 
 def nombre_archivo(mapeo, v):
     n = rellenar(mapeo.get("nombre_salida", "{cedula}_{apellidos}_{tipo_corto}.xls"), v)
-    return re.sub(r'[\\/:*?"<>|]+', "", n).replace(" ", "_")
+    n = re.sub(r'[\\/:*?"<>|]+', "", n)
+    base, ext = os.path.splitext(n)
+    return re.sub(r"\s+", " ", base).strip().upper() + ext.lower()
 
 
 def resolver_columnas(encabezados, columnas):

@@ -47,7 +47,9 @@ export function rellenar(plantilla, v) {
 
 export function nombreArchivo(mapeo, v) {
   const n = rellenar(mapeo.nombre_salida || '{cedula}_{apellidos}_{tipo_corto}.xlsx', v);
-  return n.replace(/[\\/:*?"<>|]+/g, '').replace(/ /g, '_');
+  const limpio = n.replace(/[\\/:*?"<>|]+/g, '');
+  const m = limpio.match(/^(.*?)(\.[^.]+)?$/);
+  return m[1].replace(/\s+/g, ' ').trim().toUpperCase() + (m[2] || '').toLowerCase();
 }
 
 /** Devuelve [[índice_columna, definición], ...] buscando el encabezado por texto (sin tildes ni mayúsculas). */

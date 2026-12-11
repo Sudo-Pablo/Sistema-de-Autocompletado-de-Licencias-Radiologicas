@@ -6,6 +6,7 @@ import JSZip from 'jszip';
 import { plantillas as PLANTILLAS_B64, mapeo as MAPEO } from 'recursos:datos';
 import { extraer, advertencias, norm } from './extractor.js';
 import { llenar, planificar, variables, tipoDesdePdf, buscarPlantilla, nombreArchivo } from './llenador.js';
+import { REGLAS, PROVINCIAS, NOMBRES_PROVINCIAS, provinciaOficial, ciudadOficial, provinciaDeCiudad, conTildes, fechaDdMmAaaa, generoOficial } from './campos.js';
 
 // pdf.js corre en la misma página (sin "worker" aparte): funciona igual con doble clic (file://) que en la web,
 // en Edge, Chrome, Firefox y Safari. Los PDF de GOB.EC son pequeños, así que no se nota.
@@ -22,7 +23,7 @@ const ETIQUETAS = {
   renovacion: 'N° de renovación', tipo_licencia: 'Tipo de licencia (según el PDF)', codigo: 'Código N°',
   tramite: 'Trámite', genero: 'Género', fecha_nacimiento: 'Fecha de nacimiento', nacionalidad: 'Nacionalidad',
   provincia: 'Provincia', ciudad: 'Ciudad', direccion: 'Dirección', telefono_convencional: 'Teléfono convencional',
-  codigo_postal: 'Código postal', celular: 'Celular', correo: 'Correo personal', foto_archivo: 'Archivo de fotografía',
+  codigo_postal: 'Código postal', celular: 'Celular', correo: 'Correo electrónico personal', foto_archivo: 'Archivo de fotografía',
   inst_ruc: 'RUC de la institución', inst_razon_social: 'Institución de trabajo', inst_tipo: 'Tipo de institución',
   inst_provincia: 'Provincia (institución)', inst_ciudad: 'Ciudad (institución)', inst_telefono: 'Teléfono (institución)',
   inst_direccion: 'Dirección (institución)', inst_correo: 'Correo (institución)', inst_practica: 'Práctica (área donde trabaja)',
@@ -36,12 +37,21 @@ const ETIQUETAS = {
   fact_ruc_cedula: 'Facturación: RUC / cédula', fact_razon_social: 'Facturación: razón social', fact_direccion: 'Facturación: dirección',
   fact_telefono: 'Facturación: teléfono', fact_correo: 'Facturación: correo',
 };
+// columnas: clave -> [encabezado, regla de campos.js ('-' = texto libre)]
 const LISTAS = {
-  equipos: { titulo: 'Equipos generadores de radiación', prefijo: 'equipo', columnas: { practica: 'Práctica', tecnica: 'Técnica (equipo)', energia: 'Energía / potencial máx.', ma_maximo: 'mA máximo' } },
-  fuentes: { titulo: 'Fuentes radiactivas', prefijo: 'fuente', columnas: { nombre: 'Fuente (radioisótopo)', practica: 'Práctica', actividad: 'Actividad máxima' } },
-  otras_instituciones: { titulo: 'Otras instituciones de trabajo', prefijo: 'institucion', columnas: { razon_social: 'Nombre o razón social', ruc: 'RUC', practica: 'Práctica', horas: 'Horas/semana' } },
+  equipos: { titulo: 'Equipos generadores de radiación', columnas: { practica: ['Práctica'], tecnica: ['Técnica (equipo)'], energia: ['Energía / potencial máx.'], ma_maximo: ['mA máximo'] } },
+  fuentes: { titulo: 'Fuentes radiactivas', columnas: { nombre: ['Fuente (radioisótopo)'], practica: ['Práctica'], actividad: ['Actividad máxima'] } },
+  otras_instituciones: { titulo: 'Otras instituciones de trabajo', columnas: { razon_social: ['Nombre o razón social'], ruc: ['RUC', 'ruc'], practica: ['Práctica', 'practica_inst'], horas: ['Horas/semana', 'horas'] } },
 };
-const ANCHOS = new Set(['titulo', 'inst_razon_social', 'direccion', 'inst_direccion', 'funciones', 'tramite', 'descripcion_actualizacion']);
+// Orden en pantalla. Solo se muestran los campos que usa la plantilla del tipo elegido.
+const SECCIONES = [
+  { titulo: 'Datos personales', campos: ['cedula', 'nombres', 'apellidos', 'genero', 'fecha_nacimiento', 'provincia', 'ciudad', 'direccion', 'celular', 'correo'] },
+  { titulo: 'Datos profesionales', campos: ['titulo', 'renovacion'] },
+  { titulo: 'Institución de trabajo', campos: ['inst_razon_social'], listas: ['otras_instituciones'] },
+  { titulo: 'Prácticas solicitadas', listas: ['equipos', 'fuentes'] },
+];
+const OCULTOS = new Set(['codigo']); // no va en la licencia
+const ANCHOS = new Set(['titulo', 'inst_razon_social', 'direccion', 'correo', 'inst_direccion', 'funciones', 'tramite', 'descripcion_actualizacion']);
 
 const estado = { datos: null, original: null, tipo: '1', foto: null, pdf: '', imagenes: [] };
 const cacheHojas = new Map(); // plantilla -> hoja de datos (solo lectura, para la vista previa)
@@ -174,8 +184,8 @@ async function cargar(archivos) {
       if (d.cedula || d.tipo_licencia) { datos = d; pdf = f; break; }
     }
     if (!datos) throw new Error('El PDF no parece una solicitud de licencia de GOB.EC (no se encontraron cédula ni tipo de licencia). Si es un documento escaneado, no tiene texto que leer.');
-    estado.datos = datos;
-    estado.original = structuredClone(datos);
+    estado.datos = normalizar(datos);
+    estado.original = structuredClone(estado.datos);
     estado.pdf = pdf.name + (pdfs.length > 1 ? `  (se usó este de ${pdfs.length} PDF)` : '');
     estado.imagenes = imagenes;
     const tipo = tipoDesdePdf(datos);
@@ -197,6 +207,20 @@ async function cargar(archivos) {
 }
 
 // ----------------------------------------------------------------------------- campos editables
+/** Arreglos al leer la solicitud: mayúsculas, tildes del título, fecha dd/mm/aaaa y nombres oficiales de provincia/ciudad. */
+function normalizar(d) {
+  for (const k of ['nombres', 'apellidos']) if (d[k]) d[k] = String(d[k]).toUpperCase().replace(/\s+/g, ' ').trim();
+  if (d.titulo) d.titulo = conTildes(String(d.titulo).replace(/\s+/g, ' ').trim());
+  if (d.fecha_nacimiento) d.fecha_nacimiento = fechaDdMmAaaa(d.fecha_nacimiento);
+  if (d.genero) d.genero = generoOficial(d.genero);
+  const prov = provinciaOficial(d.provincia) || (!d.provincia && provinciaDeCiudad(d.ciudad));
+  if (prov) {
+    d.provincia = prov;
+    d.ciudad = ciudadOficial(prov, d.ciudad) || d.ciudad || '';
+  }
+  return d;
+}
+
 /** Campos del PDF que usa el mapeo del tipo elegido. */
 function camposUsados(tipo) {
   const mt = MAPEO.tipos[tipo];
@@ -211,44 +235,186 @@ function camposUsados(tipo) {
     }
   }
   usados.delete('tipo_corto');
-  return { usados: [...usados], listas: [...listas] };
+  for (const k of OCULTOS) usados.delete(k);
+  return { usados, listas };
 }
 
-function inputCampo(clave, contenedor = estado.datos, original = estado.original) {
-  const inp = el('input', { type: 'text', value: contenedor[clave] ?? '', 'data-campo': clave, spellcheck: 'false', autocomplete: 'off' });
-  const marcar = () => inp.classList.toggle('cambiado', (original?.[clave] ?? '') !== inp.value);
-  inp.addEventListener('input', () => { contenedor[clave] = inp.value; marcar(); despues(actualizar); });
-  marcar();
-  return inp;
+let idCampo = 0;
+const botonRestablecer = alPulsar => el('button', { type: 'button', class: 'restablecer', title: 'Volver al valor leído de la solicitud',
+  'aria-label': 'Restablecer el valor leído de la solicitud', onclick: alPulsar }, '↻');
+
+/**
+ * Un campo: entrada (o menú) + botón amarillo para restablecer + aviso naranja.
+ * cont/orig: objeto con el valor actual y con el leído de la solicitud (null = fila nueva, sin restablecer).
+ */
+function crearCampo(k, cont, orig, { etiqueta, regla, opciones, compacto = false, alCambiar, aviso: avisoPropio } = {}) {
+  const r = REGLAS[regla ?? k] || {};
+  const fnAviso = avisoPropio || r.aviso;
+  const id = `campo${++idCampo}`;
+  let entrada;
+  if (opciones) {
+    entrada = el('select', { id, 'data-campo': k });
+    const poner = () => {
+      const ops = opciones();
+      const v = cont[k] ?? '';
+      const lista = [['', '— Elija —'], ...ops.map(o => [o, o])];
+      if (v && !ops.includes(v)) lista.push([v, `${v} (según la solicitud)`]);
+      entrada.replaceChildren(...lista.map(([val, txt]) => el('option', { value: val }, txt)));
+      entrada.value = v;
+    };
+    entrada.poner = poner;
+    poner();
+    entrada.addEventListener('change', () => { cont[k] = entrada.value; alCambiar?.(); refrescar(); despues(actualizar); });
+  } else {
+    entrada = el('input', { id, 'data-campo': k, type: 'text', value: cont[k] ?? '', spellcheck: 'false', autocomplete: 'off',
+      inputmode: r.teclado, placeholder: r.marcador, maxlength: r.max });
+    entrada.addEventListener('input', () => {
+      if (r.filtro) {
+        const pos = entrada.selectionStart ?? entrada.value.length;
+        const nuevo = r.filtro(entrada.value);
+        if (nuevo === null) entrada.value = cont[k] ?? '';                 // tecla rechazada (p. ej. más de 168 horas)
+        else if (nuevo !== entrada.value) {
+          const antes = r.filtro(entrada.value.slice(0, pos));
+          entrada.value = nuevo;
+          const c = Math.min(antes === null ? nuevo.length : antes.length, nuevo.length);
+          try { entrada.setSelectionRange(c, c); } catch { /* sin cursor */ }
+        }
+      }
+      cont[k] = entrada.value;
+      refrescar();
+      despues(actualizar);
+    });
+    // 'blur' y no 'change': Safari no avisa 'change' si el valor se reescribió mientras se tecleaba (mayúsculas)
+    entrada.addEventListener('blur', () => {
+      if (!r.alSalir) return;
+      const final = r.alSalir(entrada.value);
+      if (final === entrada.value) return;
+      entrada.value = final;
+      cont[k] = entrada.value;
+      refrescar();
+      despues(actualizar);
+    });
+  }
+  const boton = botonRestablecer(() => {
+    cont[k] = orig[k] ?? '';
+    if (entrada.poner) entrada.poner(); else entrada.value = cont[k];
+    alCambiar?.(true);
+    refrescar();
+    actualizar();
+  });
+  const aviso = el('small', { class: 'aviso-campo', 'aria-live': 'polite' });
+  const caja = el('div', { class: `campo${compacto ? ' compacto' : ''}` },
+    compacto ? null : el('label', { for: id }, etiqueta),
+    el('div', { class: 'control' }, entrada, boton),
+    aviso,
+    !compacto && r.ayuda ? el('small', { class: 'ayuda-campo' }, r.ayuda) : null);
+  if (compacto) entrada.setAttribute('aria-label', etiqueta);
+  function refrescar() {
+    const cambiado = !!orig && String(orig[k] ?? '') !== String(cont[k] ?? '');
+    caja.classList.toggle('cambiado', cambiado);
+    boton.hidden = !cambiado;
+    const texto = fnAviso ? fnAviso(String(cont[k] ?? '')) : '';
+    aviso.textContent = texto;
+    caja.classList.toggle('con-aviso', !!texto);
+  }
+  caja.refrescar = refrescar;
+  caja.entrada = entrada;
+  refrescar();
+  return caja;
+}
+
+const etiquetaDe = k => ETIQUETAS[k] || k;
+
+/** Provincia y ciudad: dos menús; la lista de ciudades depende de la provincia elegida. */
+function camposProvinciaCiudad() {
+  const d = estado.datos, o = estado.original;
+  let cajaCiudad;
+  const cajaProv = crearCampo('provincia', d, o, {
+    etiqueta: etiquetaDe('provincia'), opciones: () => NOMBRES_PROVINCIAS, aviso: () => avisoProvincia(d),
+    alCambiar: restablecido => {
+      // al cambiar de provincia la ciudad se conserva solo si pertenece a la nueva provincia
+      d.ciudad = restablecido ? (o.ciudad ?? '') : (ciudadOficial(d.provincia, d.ciudad) || '');
+      cajaCiudad.entrada.poner();
+      cajaCiudad.refrescar();
+    },
+  });
+  cajaCiudad = crearCampo('ciudad', d, o, { etiqueta: etiquetaDe('ciudad'), opciones: () => PROVINCIAS[d.provincia] || [], aviso: () => avisoCiudad(d) });
+  return [cajaProv, cajaCiudad];
+}
+const avisoProvincia = d => (!d.provincia ? 'Elija la provincia.' : !PROVINCIAS[d.provincia] ? 'No es una provincia del Ecuador: elíjala de la lista.' : '');
+const avisoCiudad = d => (!d.ciudad ? 'Elija la ciudad.'
+  : PROVINCIAS[d.provincia] && !PROVINCIAS[d.provincia].includes(d.ciudad) ? `No figura entre los cantones de ${d.provincia}: verifíquela.` : '');
+
+function tablaLista(nombre) {
+  const def = LISTAS[nombre];
+  const d = estado.datos;
+  d[nombre] = d[nombre] || [];
+  const orig = estado.original?.[nombre] || [];
+  const cols = Object.keys(def.columnas);
+  const cuerpo = el('tbody');
+  const dibujar = () => {
+    cuerpo.replaceChildren(...d[nombre].map((fila, i) => el('tr', {},
+      ...cols.map(c => el('td', {}, crearCampo(c, fila, fila._nueva ? null : orig[i] || null,
+        { etiqueta: def.columnas[c][0], regla: def.columnas[c][1] || '-', compacto: true }))),
+      el('td', {}, el('button', { type: 'button', class: 'enlace', title: 'Quitar esta fila', onclick: () => { d[nombre].splice(i, 1); dibujar(); actualizar(); } }, 'Quitar')))));
+  };
+  dibujar();
+  return el('div', { class: 'lista' },
+    el('h4', {}, def.titulo),
+    el('table', {}, el('thead', {}, el('tr', {}, ...cols.map(c => el('th', {}, def.columnas[c][0])), el('th'))), cuerpo),
+    d[nombre].length ? null : el('p', { class: 'vacia' }, 'La solicitud no declara ninguna.'),
+    el('button', { type: 'button', class: 'enlace', onclick: () => {
+      const nueva = Object.fromEntries(cols.map(c => [c, '']));
+      Object.defineProperty(nueva, '_nueva', { value: true }); // no se exporta al Excel
+      d[nombre].push(nueva); dibujar(); actualizar();
+    } }, '+ Agregar fila'));
 }
 
 function dibujarCampos() {
-  const d = estado.datos;
+  const d = estado.datos, o = estado.original;
   const { usados, listas } = camposUsados(estado.tipo);
-  const principales = $('camposPrincipales');
-  principales.replaceChildren(...usados.map(k => el('label', { class: ANCHOS.has(k) ? 'ancho' : '' }, ETIQUETAS[k] || k, inputCampo(k))));
+  const ubicados = new Set();
+  const bloques = [];
+  for (const s of SECCIONES) {
+    const hijos = [];
+    for (const k of s.campos || []) {
+      if (!usados.has(k)) continue;
+      ubicados.add(k);
+      if (k === 'ciudad') continue;
+      if (k === 'provincia') { ubicados.add('ciudad'); hijos.push(...camposProvinciaCiudad()); continue; }
+      const extra = k === 'genero' ? { opciones: () => ['Masculino', 'Femenino'] } : {};
+      const caja = crearCampo(k, d, o, { etiqueta: etiquetaDe(k), ...extra });
+      if (ANCHOS.has(k)) caja.classList.add('ancho');
+      hijos.push(caja);
+    }
+    if (s.titulo === 'Datos personales') {   // campos del mapeo que no tienen sección propia
+      for (const k of usados) if (!ubicados.has(k) && !SECCIONES.some(x => x.campos?.includes(k))) { ubicados.add(k); hijos.push(crearCampo(k, d, o, { etiqueta: etiquetaDe(k) })); }
+    }
+    const tablas = (s.listas || []).filter(n => listas.has(n)).map(tablaLista);
+    if (!hijos.length && !tablas.length) continue;
+    bloques.push(el('section', { class: 'seccion' }, el('h3', {}, s.titulo),
+      hijos.length ? el('div', { class: 'grilla-campos' }, ...hijos) : null, ...tablas));
+  }
+  $('camposPrincipales').replaceChildren(...bloques);
+  estado.visibles = [...ubicados];
 
-  const cont = $('listas');
-  cont.replaceChildren(...listas.map(nombre => {
-    const def = LISTAS[nombre];
-    d[nombre] = d[nombre] || [];
-    const orig = estado.original?.[nombre] || [];
-    const cols = Object.keys(def.columnas);
-    const cuerpo = el('tbody');
-    const dibujar = () => {
-      cuerpo.replaceChildren(...d[nombre].map((fila, i) => el('tr', {},
-        ...cols.map(c => el('td', {}, inputCampo(c, fila, orig[i] || {}))),
-        el('td', {}, el('button', { type: 'button', class: 'enlace', title: 'Quitar esta fila', onclick: () => { d[nombre].splice(i, 1); dibujar(); actualizar(); } }, 'Quitar')))));
-    };
-    dibujar();
-    return el('div', { class: 'lista' },
-      el('h4', {}, def.titulo),
-      el('table', {}, el('thead', {}, el('tr', {}, ...cols.map(c => el('th', {}, def.columnas[c])), el('th'))), cuerpo),
-      el('button', { type: 'button', class: 'enlace', onclick: () => { d[nombre].push(Object.fromEntries(cols.map(c => [c, '']))); dibujar(); actualizar(); } }, '+ Agregar fila'));
+  const otros = Object.keys(d).filter(k => !Array.isArray(d[k]) && !ubicados.has(k) && !OCULTOS.has(k));
+  $('camposOtros').replaceChildren(...otros.map(k => {
+    const caja = crearCampo(k, d, o, { etiqueta: etiquetaDe(k), regla: '-' });
+    if (ANCHOS.has(k)) caja.classList.add('ancho');
+    return caja;
   }));
+}
 
-  const otros = Object.keys(d).filter(k => !Array.isArray(d[k]) && !usados.includes(k));
-  $('camposOtros').replaceChildren(...otros.map(k => el('label', { class: ANCHOS.has(k) ? 'ancho' : '' }, ETIQUETAS[k] || k, inputCampo(k))));
+/** Avisos de formato de los campos visibles (los mismos que se ven en naranja junto a cada campo). */
+function avisosDeCampos() {
+  const d = estado.datos, res = [];
+  for (const k of estado.visibles || []) {
+    const t = k === 'provincia' ? avisoProvincia(d) : k === 'ciudad' ? avisoCiudad(d) : REGLAS[k]?.aviso?.(String(d[k] ?? ''));
+    if (t) res.push(`${etiquetaDe(k)}: ${t}`);
+  }
+  (d.otras_instituciones || []).forEach((f, i) => { const t = REGLAS.ruc.aviso(String(f.ruc ?? '')); if (t) res.push(`Otra institución ${i + 1}: ${t}`); });
+  return res;
 }
 
 // ----------------------------------------------------------------------------- vista previa y avisos
@@ -270,7 +436,7 @@ async function actualizar() {
   if (estado.tipoDetectado && estado.tipoDetectado !== tipo) avisos.push(`El PDF indica «${estado.datos.tipo_licencia}», pero se eligió otro tipo de licencia.`);
   if (!estado.tipoDetectado) avisos.push('No se pudo reconocer el tipo de licencia en el PDF: elíjalo en la lista.');
   $('tipoAyuda').textContent = estado.tipoDetectado ? `Según el PDF: ${estado.datos.tipo_licencia}` : '';
-  avisos.push(...advertencias(estado.datos));
+  avisos.push(...avisosDeCampos(), ...advertencias(estado.datos).filter(a => !a.startsWith('Cédula con formato dudoso')));
   if (!estado.foto) avisos.push(estado.imagenes.length ? 'No se pudo leer la fotografía.' : 'No se encontró la fotografía: la licencia saldrá sin foto (puede agregarla con «Cambiar foto…»).');
   else if (estado.imagenes.length > 1) avisos.push(`Había ${estado.imagenes.length} imágenes; se eligió «${estado.foto.nombre}». Verifique que sea la correcta.`);
 
@@ -313,6 +479,11 @@ async function generar() {
   try {
     const mt = MAPEO.tipos[estado.tipo];
     const nombre = buscarPlantilla(NOMBRES_PLANTILLAS, mt, ofi);
+    // por si se generó sin salir del último campo editado: mismos arreglos que al salir de cada campo
+    for (const k of estado.visibles || []) {
+      const r = REGLAS[k];
+      if (r?.alSalir && typeof estado.datos[k] === 'string') estado.datos[k] = r.alSalir(estado.datos[k]);
+    }
     const res = await llenar(libs, { datos: estado.datos, tipo: estado.tipo, mapeo: MAPEO, plantilla: b64aBytes(PLANTILLAS_B64[nombre]), foto: estado.foto });
     descargar(res.archivo, res.nombre);
     // los demás avisos ya se muestran en el paso 3; aquí solo lo nuevo (p. ej. si la foto no se pudo insertar)

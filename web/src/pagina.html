@@ -77,10 +77,9 @@
 
     <div class="avisos oculto" id="avisos"></div>
 
-    <h3>Datos que van a la licencia</h3>
-    <p class="ayuda">Puede corregir cualquier valor antes de generar el Excel.</p>
-    <div id="camposPrincipales" class="grilla-campos"></div>
-    <div id="listas"></div>
+    <p class="ayuda">Estos datos van a la licencia. Puede corregirlos antes de generar el Excel; el botón amarillo
+      <span class="restablecer muestra" aria-hidden="true">↻</span> devuelve un campo al valor leído de la solicitud.</p>
+    <div id="camposPrincipales"></div>
     <details class="otros">
       <summary>Otros datos leídos del PDF</summary>
       <div id="camposOtros" class="grilla-campos"></div>
@@ -93,7 +92,7 @@
       <b>Quedan para los revisores:</b> fechas de emisión, actualización y expiración, especialidad y firmas.
       La herramienta no los llena.
     </div>
-    <details class="vista" id="vista">
+    <details class="vista" id="vista" open>
       <summary>Ver las celdas que se van a llenar (<span id="numCeldas">0</span>)</summary>
       <table><thead><tr><th>Columna</th><th>Encabezado</th><th>Valor</th></tr></thead><tbody id="tablaVista"></tbody></table>
     </details>
