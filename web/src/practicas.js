@@ -19,8 +19,17 @@ export const DESTINOS = {
   ninguna: 'Ninguna (servicio de apoyo: queda XXXXXXXX)',
 };
 export const REQUISITOS = {
-  medico: 'Examen médico', psicologico: 'Examen psicológico', generadores: 'Certificado de generadores', fuentes: 'Certificado de fuentes',
+  medico: 'Certificado médico', psicologico: 'Certificado psicológico', generadores: 'Certificado de generadores', fuentes: 'Certificado de fuentes',
+  examen_adicional: 'Aprobación del examen adicional', capacitacion: 'Certificado de capacitación', laboral: 'Certificado laboral',
 };
+// Requisitos que no son columnas del catálogo: se deciden con las reglas de la Dirección (formatos de requisitos).
+// Examen adicional (vigencia 1 año): operadores de estas prácticas e Instalación y mantenimiento. Si el catálogo trae
+// una columna «Examen adicional», manda el catálogo.
+const PRACTICAS_EXAMEN_ADICIONAL = [/medicina nuclear/, /produccion de radioisotopos/, /radioterapia/, /radiotrazador/, /norm/,
+  /transporte/, /radiografia industrial/, /irradia/, /perfilaje/, /desechos/, /metrologia/, /instalacion y mantenimiento/];
+// Capacitación obligatoria (además de la que dependa del título): certificados de 480 h o del fabricante
+const PRACTICAS_CAPACITACION = [/medicina nuclear/, /radioterapia/, /instalacion y mantenimiento/];
+export const TIPO_MANTENIMIENTO = '4', TIPO_ESPECIALISTA = '2';
 
 const VACIOS = new Set(['', 'na', 'n/a', 'nn', 'n/n', '{vacio}', 'ninguno', 'ninguna', 'no aplica', 'no', '-', '0', '00', 'x']);
 const vacio = x => VACIOS.has(norm(String(x ?? '')).replace(/\s+/g, ' ').trim());
@@ -48,7 +57,7 @@ export function leerCatalogo(filas) {
   const c = {
     practica: col(/^practica/), tecnica: col(/^tecnica/), categoria: col(/^categoria/), tipo: col(/tipo de fuente/),
     medico: col(/examen medico/), psicologico: col(/psicologico/), generadores: col(/certificado de generadores/),
-    fuentes: col(/certificado de fuentes/), valores: col(/rango de valores|valores/),
+    fuentes: col(/certificado de fuentes/), examen_adicional: col(/examen adicional/), valores: col(/rango de valores|valores/),
   };
   if (c.practica < 0 || c.tecnica < 0) throw new Error('El catálogo no tiene las columnas «Práctica» y «Técnica».');
   const texto = (f, i) => (i < 0 || f[i] == null ? '' : String(f[i]).replace(/\s+/g, ' ').trim());
@@ -60,7 +69,8 @@ export function leerCatalogo(filas) {
     const tipo = texto(f, c.tipo);
     res.push({
       id: res.length + 1, practica, tecnica: tecnica || practica, categoria: texto(f, c.categoria), tipo, destino: destinoDeTipo(tipo),
-      req: { medico: sn(texto(f, c.medico)), psicologico: sn(texto(f, c.psicologico)), generadores: sn(texto(f, c.generadores)), fuentes: sn(texto(f, c.fuentes)) },
+      req: { medico: sn(texto(f, c.medico)), psicologico: sn(texto(f, c.psicologico)), generadores: sn(texto(f, c.generadores)), fuentes: sn(texto(f, c.fuentes)),
+        ...(c.examen_adicional >= 0 ? { examen_adicional: sn(texto(f, c.examen_adicional)) } : {}) },
       valores: c.valores < 0 || f[c.valores] == null ? '' : String(f[c.valores]).trim(),
     });
   }
@@ -79,6 +89,14 @@ export function catalogoDeLibro(wb) {
 export const practicasDe = cat => [...new Set(cat.map(r => r.practica))];
 export const tecnicasDe = (cat, practica) => cat.filter(r => r.practica === practica);
 export const filaCatalogo = (cat, practica, tecnica) => cat.find(r => r.practica === practica && r.tecnica === tecnica) || null;
+
+/** Filas de la licencia donde puede ir un destino ('sel+abi' va en las dos). */
+export const destinosDe = d => (d === 'sel+abi' ? ['sel', 'abi'] : d in FILAS ? [d] : []);
+/** Prácticas que tienen alguna técnica de esa fila (gen, sel, abi); 'todas': todas las que ocupan alguna fila. */
+export const practicasDeFila = (cat, f) => practicasDe(cat.filter(r => (f === 'todas' ? destinosDe(r.destino).length : destinosDe(r.destino).includes(f))));
+/** Técnicas de la práctica que corresponden a esa fila. */
+export const tecnicasDeFila = (cat, practica, f) => tecnicasDe(cat, practica)
+  .filter(r => (f === 'todas' ? destinosDe(r.destino).length : destinosDe(r.destino).includes(f))).map(r => r.tecnica);
 
 /** Destino por defecto: el de la técnica; sin técnica, el de la práctica si todas sus técnicas coinciden. */
 export function destinoPorDefecto(cat, practica, tecnica) {
@@ -239,8 +257,9 @@ export function sugerirPracticas(cat, datos) {
 }
 
 // ----------------------------------------------------------------------------- lo que va en la licencia
-const destinosDe = d => (d === 'sel+abi' ? ['sel', 'abi'] : d in FILAS ? [d] : []);
-export const nombreEnLicencia = practica => practica.toLocaleUpperCase('es');
+/** Texto de la licencia: «PRÁCTICA (TÉCNICA)» si se eligió una sola técnica; con varias o ninguna, solo la práctica. */
+export const nombreEnLicencia = (practica, tecnicas = []) => (tecnicas.length === 1 && norm(tecnicas[0]) !== norm(practica)
+  ? `${practica} (${tecnicas[0]})` : practica).toLocaleUpperCase('es');
 
 /**
  * Agrupa las prácticas asignadas por fila de la licencia (una línea por práctica, aunque tenga varias técnicas).
@@ -284,14 +303,14 @@ export function valoresPorDefecto(grupos) {
     const ps = grupos[f];
     res[f] = {};
     for (const c of campos) {
-      if (c === 'practica') res[f][c] = ps.map(p => nombreEnLicencia(p.practica)).join('\n');
+      if (c === 'practica') res[f][c] = ps.map(p => nombreEnLicencia(p.practica, p.tecnicas)).join('\n');
       else {
         const v = ps.map(p => p.referencia[c] || '');
         res[f][c] = v.some(Boolean) ? v.join('\n').replace(/\n+$/, '') : '';
       }
     }
   }
-  res.todas = { practica: unicos(['gen', 'sel', 'abi'].flatMap(f => grupos[f].map(p => nombreEnLicencia(p.practica)))).join('\n') };
+  res.todas = { practica: unicos(['gen', 'sel', 'abi'].flatMap(f => grupos[f].map(p => nombreEnLicencia(p.practica, p.tecnicas)))).join('\n') };
   return res;
 }
 
@@ -299,7 +318,7 @@ export function valoresPorDefecto(grupos) {
  * Requisitos según el catálogo: {clave: {valor: 'Sí'|'No'|'Sin información'|'', por: [técnicas]}}.
  * Sin técnica elegida se usa la práctica: si todas sus técnicas dicen lo mismo, ese valor; si no, 'Sin información'.
  */
-export function requisitos(cat, asignadas) {
+export function requisitos(cat, asignadas, tipo) {
   const grupos = [];
   for (const a of asignadas || []) {
     if (!a.practica) continue;
@@ -307,7 +326,7 @@ export function requisitos(cat, asignadas) {
     grupos.push(r ? { nombre: `${a.practica} – ${a.tecnica}`, filas: [r] } : { nombre: a.practica, filas: tecnicasDe(cat, a.practica) });
   }
   const res = {};
-  for (const k of Object.keys(REQUISITOS)) {
+  for (const k of ['medico', 'psicologico', 'generadores', 'fuentes']) {
     const valores = grupos.map(g => {
       const vs = unicos(g.filas.map(r => r.req[k] || '?'));
       return { nombre: g.nombre, v: vs.length === 1 && vs[0] !== '?' ? vs[0] : 'Sin información' };
@@ -317,14 +336,34 @@ export function requisitos(cat, asignadas) {
       : valores.some(x => x.v === 'Sin información') ? { valor: 'Sin información', por: [] }
         : valores.length ? { valor: 'No', por: [] } : { valor: '', por: [] };
   }
+  // el certificado médico se exige en toda licencia (formatos de requisitos, punto 2)
+  if (!res.medico.valor) res.medico = { valor: 'Sí', por: [] };
+  // reglas de la Dirección para lo que el catálogo no trae
+  const nombres = unicos((asignadas || []).map(a => a.practica).filter(Boolean));
+  const con = lista => nombres.filter(p => lista.some(re => re.test(norm(p))));
+  const enCatalogo = nombres.filter(p => tecnicasDe(cat, p).some(r => r.req.examen_adicional === 'Sí'));
+  const conCol = cat.some(r => 'examen_adicional' in r.req);
+  const exAd = conCol ? enCatalogo : con(PRACTICAS_EXAMEN_ADICIONAL);
+  const mant = String(tipo) === TIPO_MANTENIMIENTO;
+  res.examen_adicional = exAd.length || mant ? { valor: 'Sí', por: mant && !exAd.length ? ['Licencia de instalación y mantenimiento'] : exAd } : { valor: nombres.length ? 'No' : '', por: [] };
+  const cap = con(PRACTICAS_CAPACITACION);
+  res.capacitacion = cap.length || mant ? { valor: 'Sí', por: mant && !cap.length ? ['Licencia de instalación y mantenimiento'] : cap }
+    : { valor: 'Depende del título', por: [] };
+  res.laboral = String(tipo) === TIPO_ESPECIALISTA ? { valor: 'Sí', por: ['Licencia de médico especialista'] } : { valor: 'No', por: [] };
   return res;
 }
 
+export const SIN_PRACTICA = 'XXXXXXXX';
 /** Variables para el mapeo: {gen_practica}, {gen_energia}, {gen_ma}, {sel_...}, {abi_...} y {practicas} (todas). */
 export function variablesPracticas(filas) {
   const v = {};
-  for (const [f, campos] of Object.entries(CAMPOS_FILA)) for (const c of campos) v[`${f}_${c}`] = String(filas?.[f]?.[c] ?? '').trim();
+  for (const [f, campos] of Object.entries(CAMPOS_FILA)) {
+    const sinPracticas = !String(filas?.[f]?.practica ?? '').trim();
+    // fila sin prácticas: XXXXXXXX en todas sus columnas (algunas plantillas traen texto de ejemplo; decisión 2026-12-14)
+    for (const c of campos) v[`${f}_${c}`] = sinPracticas ? SIN_PRACTICA : String(filas?.[f]?.[c] ?? '').trim();
+  }
   v.practicas = filas?.todas && 'practica' in filas.todas ? String(filas.todas.practica ?? '').trim()
-    : unicos(['gen', 'sel', 'abi'].flatMap(f => v[`${f}_practica`].split('\n').map(s => s.trim()))).join('\n');
+    : unicos(['gen', 'sel', 'abi'].flatMap(f => (v[`${f}_practica`] === SIN_PRACTICA ? '' : v[`${f}_practica`]).split('\n').map(s => s.trim()))).join('\n');
+  if (!v.practicas) v.practicas = SIN_PRACTICA;
   return v;
 }

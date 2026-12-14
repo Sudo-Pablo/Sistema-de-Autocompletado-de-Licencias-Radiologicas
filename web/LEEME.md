@@ -41,6 +41,10 @@ Práctica, Técnica, Categoría, Tipo de fuente, ¿Requiere examen médico?, ¿�
   `Ir-192: 3,7 TBq (100 Ci); Co-60: 1,1 TBq (30 Ci)`. `NA` o vacío: el técnico escribe el valor.
   Si una práctica tiene varias técnicas, la licencia usa el **mayor** kV y el **mayor** mA de las técnicas elegidas.
 
+En la página, las prácticas se eligen con menús (no se escriben): en cada fila solo aparecen las prácticas con técnicas
+de ese tipo de fuente, y el menú de técnicas se habilita al elegir la práctica. Con una sola técnica la licencia dice
+«PRÁCTICA (TÉCNICA)»; con varias o sin precisar, solo la práctica. Una fila sin prácticas se escribe como XXXXXXXX.
+
 Tras editar el catálogo ejecute `npm run build`: la consola dice cuántas técnicas leyó y cuántas tienen valores.
 
 > Edite las plantillas con Excel, nunca con openpyxl: openpyxl borra los logos del encabezado y del pie de página.
@@ -58,7 +62,16 @@ archivos `.zip`, también sin numerar o en subcarpetas). Todo se procesa en el n
   El técnico puede corregirla.
 - Vigencia (decisión de la Dirección): médico 3 meses; psicológico, generadores y fuentes 1 año, contados desde la emisión
   y comparados con la fecha del trámite. Qué certificados se exigen sale de las columnas de requisitos del catálogo.
-- Capacitación: solo hace falta si el título de tercer nivel no cubre la práctica; por ahora lo decide el técnico.
+- Examen adicional (vigencia 1 año): Medicina Nuclear, Producción de radioisótopos, Radioterapia, Radiotrazadores,
+  Monitoreo NORM/TENORM, Transporte, Radiografía Industrial, Irradiadores, Perfilaje de pozos, Gestión de desechos,
+  Metrología y calibración, e Instalación y mantenimiento (y toda licencia de Mantenimiento). Si el catálogo tiene una columna
+  «Examen adicional», manda esa columna.
+- Capacitación: se exige en Mantenimiento (certificado del fabricante), Medicina Nuclear y Radioterapia; en lo demás solo
+  si el título de tercer nivel no cubre la práctica (lo decide el técnico).
+- Certificado laboral (vigencia 3 meses): licencias de médico especialista.
+- Los documentos subidos después (subsanación) se comparan igual con la fecha ORIGINAL de la solicitud.
+- Correos de aclaración: se muestran junto a las prácticas, con los radioisótopos y actividades que mencionan.
+- Dato Seguro: se muestran los títulos registrados en la SENESCYT (útil cuando el solicitante no sube el título).
 - Todo son avisos en naranja: nunca impiden generar la licencia.
 - Si Windows no puede abrir un archivo porque la ruta pasa de 260 caracteres, la página lo indica: mueva la carpeta
   a una ubicación más corta.

@@ -8,20 +8,24 @@ export const TIPOS_DOC = {
   psicologico: 'Certificado psicológico',
   generadores: 'Certificado de generadores',
   fuentes: 'Certificado de fuentes',
+  examen_adicional: 'Aprobación del examen adicional',
   capacitacion: 'Certificado de capacitación',
   titulo: 'Título / registro SENESCYT',
   examen: 'Exámenes médicos (laboratorio)',
   laboral: 'Certificado laboral',
   identidad: 'Identidad (Dato Seguro, cédula)',
   pago: 'Comprobante de trámite / factura',
+  correo: 'Correo / aclaración del solicitante',
   solicitud: 'Solicitud GOB.EC',
   foto: 'Fotografía',
   otro: 'Otro documento',
 };
-// Vigencia en meses desde la emisión, comparada con la fecha del trámite (decisión de la Dirección, 2026-12-14)
-export const VIGENCIA_MESES = { medico: 3, psicologico: 12, generadores: 12, fuentes: 12 };
-// Requisitos del catálogo -> tipo de documento
-export const REQUISITO_A_DOC = { medico: 'medico', psicologico: 'psicologico', generadores: 'generadores', fuentes: 'fuentes' };
+// Vigencia en meses desde la emisión, comparada con la fecha ORIGINAL del trámite, aunque el documento se haya subido
+// después en una subsanación (decisiones de la Dirección, 2026-12-14; formatos de requisitos)
+export const VIGENCIA_MESES = { medico: 3, psicologico: 12, generadores: 12, fuentes: 12, examen_adicional: 12, laboral: 3 };
+// Requisitos -> tipo de documento
+export const REQUISITO_A_DOC = { medico: 'medico', psicologico: 'psicologico', generadores: 'generadores', fuentes: 'fuentes',
+  examen_adicional: 'examen_adicional', capacitacion: 'capacitacion', laboral: 'laboral' };
 
 // ----------------------------------------------------------------------------- clasificación
 // [tipo, expresión, puntos]. En el nombre del archivo pesan menos que en el texto (los nombres los pone el solicitante).
@@ -29,7 +33,7 @@ const EN_NOMBRE = [
   ['psicologico', /psicolog/, 4], ['medico', /medic/, 3], ['examen', /biometr|hemat|laborator|examen(es)? de/, 4],
   ['generadores', /generador|\brx\b|rayos ?x/, 3], ['fuentes', /\bfuentes?\b/, 3], ['capacitacion', /capacit|curso|tecnica|webinar/, 2],
   ['titulo', /titulo|senes?cyt|senecyt/, 4], ['pago', /comprobante|factura|pago/, 4], ['identidad', /dato ?seguro|cedula/, 4],
-  ['laboral', /laboral/, 4], ['foto', /\bfoto/, 4], ['solicitud', /^\d*\.?\s*017y-/, 3], ['otro', /correo|subsanacion/, 6],
+  ['laboral', /laboral/, 4], ['foto', /\bfoto/, 4], ['solicitud', /^\d*\.?\s*017y-/, 3], ['correo', /\bcorreo|\bcorre\b|e-?mail/, 6], ['otro', /subsanacion/, 6],
 ];
 const EN_TEXTO = [
   ['solicitud', /solicitud no\.\s*\S+\s+\d{4}-\d{2}-\d{2}/, 8],
@@ -41,7 +45,11 @@ const EN_TEXTO = [
   ['examen', t => (t.match(/hemograma|hematocrito|hemoglobina|leucocitos|plaquetas|glucosa|creatinina|valores? de referencia|rango de referencia/g) || []).length >= 2, 6],
   ['generadores', /generadores? de radiacion|rayos x,? neutrones|seguridad radiologica.{0,40}generador/, 6],
   ['fuentes', /fuentes? radiactivas?|material(es)? radiactivos?|fuentes? (selladas|abiertas)/, 6],
-  ['capacitacion', /nota de examen/, 3], ['capacitacion', /capacitacion|curso|webinar|participacion|constancia|horas|aprob(o|ado|ar)|certificate|course|training/, 2],
+  // examen adicional del Ministerio: certificado con «Nota de examen» que no es de un curso (p. ej. «EXAMEN MANTENIMIENTO RAYOS X»)
+  ['examen_adicional', t => /nota de examen/.test(t) && !/curso|participacion/.test(t), 9],
+  ['examen_adicional', /examen adicional|aprobacion del examen/, 6],
+  ['correo', /mail\.google|\basunto:|\benviado:|escribio:|\bpara:.{0,80}@/, 5],
+  ['capacitacion', /capacitacion|curso|webinar|participacion|constancia|horas|aprob(o|ado|ar)|certificate|course|training/, 2],
   ['titulo', /senescyt|registro (de|del) titulo|titulo (de tercer|profesional)|educacion superior|ciencia,? tecnologia/, 5],
   ['pago', /factura|comprobante de (pago|venta|deposito)|subtotal|valor (pagado|total)|\biva\b|transaccion/, 5],
   ['identidad', /dato ?seguro|registro civil|datos de identidad|certificado de identidad/, 5],
@@ -169,7 +177,8 @@ export function vigencia(tipo, emisionTxt, tramite) {
   const emision = aDate(emisionTxt);
   if (!emision || !tramite) return { estado: 'sin_fecha' };
   const vence = sumarMeses(emision, meses);
-  if (+emision > +tramite + DIA) return { estado: 'posterior', vence: ddmmaaaa(vence) };
+  // emitido después de la solicitud (subsanación): se compara igual con la fecha original del trámite
+  if (+emision > +tramite + DIA) return { estado: 'vigente', posterior: true, vence: ddmmaaaa(vence) };
   return { estado: +vence >= +tramite ? 'vigente' : 'vencido', vence: ddmmaaaa(vence) };
 }
 
@@ -182,13 +191,11 @@ export function listaDeControl(documentos, requisitos, datos) {
   const filas = [];
   const RANGO = { vigente: 0, sin_vigencia: 1, sin_fecha: 2, posterior: 3, vencido: 4 };
   for (const [req, tipo] of Object.entries(REQUISITO_A_DOC)) {
-    const exige = requisitos?.[req]?.valor || '';
+    const exige = requisitos?.[req]?.valor || (req === 'capacitacion' ? 'Depende del título' : '');
     const docs = documentos.filter(d => d.tipo === tipo).map(d => ({ ...d, ...vigencia(tipo, d.emision, tramite) }))
       .sort((a, b) => RANGO[a.estado] - RANGO[b.estado] || (b.persona?.coincide ? 1 : 0) - (a.persona?.coincide ? 1 : 0));
-    filas.push({ requisito: req, tipo, exige, doc: docs[0] || null, otros: docs.slice(1) });
+    filas.push({ requisito: req, tipo, exige, por: requisitos?.[req]?.por || [], doc: docs[0] || null, otros: docs.slice(1) });
   }
-  const capac = documentos.filter(d => d.tipo === 'capacitacion');
-  filas.push({ requisito: 'capacitacion', tipo: 'capacitacion', exige: 'Depende del título', doc: capac[0] || null, otros: capac.slice(1) });
   return filas;
 }
 
@@ -199,15 +206,27 @@ export function avisosDocumentos(lista, datos) {
   if (!tramite) res.push('no se encontró la fecha del trámite en la solicitud: no se puede calcular la vigencia de los certificados.');
   for (const f of lista) {
     const nombre = TIPOS_DOC[f.tipo];
-    if (f.requisito === 'capacitacion') continue;
+    if (f.requisito === 'capacitacion' && f.exige !== 'Sí') continue;
     const exige = f.exige === 'Sí', dudoso = f.exige === 'Sin información';
     if (!f.doc) { if (exige) res.push(`falta el ${nombre.toLowerCase()} (lo exige el catálogo para las prácticas asignadas).`); else if (dudoso) res.push(`no se encontró ${nombre.toLowerCase()}; el catálogo no indica si se exige: verifique.`); continue; }
     if (!exige && !dudoso) continue;
     const d = f.doc;
     if (d.estado === 'vencido') res.push(`${nombre} vencido: emitido el ${d.emision}, válido hasta el ${d.vence} (trámite del ${tramite}).`);
-    else if (d.estado === 'posterior') res.push(`${nombre}: la fecha leída (${d.emision}) es posterior al trámite (${tramite}): verifíquela.`);
     else if (d.estado === 'sin_fecha') res.push(`${nombre} («${d.nombre}»): no se pudo leer la fecha de emisión: escríbala para calcular la vigencia.`);
     if (d.persona && d.persona.legible && !d.persona.coincide) res.push(`${nombre} («${d.nombre}»): no se encontró el nombre ni la cédula del solicitante en el documento: verifique que sea suyo.`);
   }
   return res;
+}
+
+/**
+ * Títulos registrados en la SENESCYT según el «Dato Seguro» (muchas veces el solicitante no sube el título, pero sí este
+ * documento). Devuelve el texto de esa sección, tal como se leyó, o '' si no está.
+ */
+export function titulosDatoSeguro(texto) {
+  const t = String(texto || '');
+  const m = t.match(/Educaci[oó]n Superior,? Ciencia[^\n]*\n([\s\S]*?)(\*\s*La informaci[oó]n presentada|$)/i);
+  if (!m) return '';
+  const cuerpo = m[1].split('\n').map(x => x.trim())
+    .filter(x => x && !/^(campo valor|exportar|c[eé]dula\s*:)/i.test(x)).join('\n').trim();
+  return /t[ií]tulo|tercer|cuarto|nivel/i.test(cuerpo) && !/^no hay registros/i.test(cuerpo) ? cuerpo : '';
 }
