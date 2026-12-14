@@ -1,0 +1,316 @@
+// Prácticas de la licencia según el catálogo oficial (Clasificacion_practicas_categoria_riesgo.xlsx, se incluye al construir).
+// Lo que el solicitante escribe en GOB.EC es texto libre: aquí solo se SUGIERE a qué práctica/técnica del catálogo
+// corresponde cada equipo o fuente declarado. El técnico/revisor confirma o cambia todo en pantalla.
+// No depende del navegador (las pruebas lo ejecutan en Node).
+import { norm } from './extractor.js';
+
+// Filas de la licencia
+export const FILAS = {
+  gen: 'Equipos generadores de radiación',
+  sel: 'Fuentes radiactivas selladas',
+  abi: 'Fuentes radiactivas abiertas',
+};
+// Opciones del menú "Fila en la licencia" de cada práctica asignada
+export const DESTINOS = {
+  gen: 'Equipos generadores',
+  sel: 'Fuentes selladas',
+  abi: 'Fuentes abiertas',
+  'sel+abi': 'Fuentes selladas y abiertas',
+  ninguna: 'Ninguna (servicio de apoyo: queda XXXXXXXX)',
+};
+export const REQUISITOS = {
+  medico: 'Examen médico', psicologico: 'Examen psicológico', generadores: 'Certificado de generadores', fuentes: 'Certificado de fuentes',
+};
+
+const VACIOS = new Set(['', 'na', 'n/a', 'nn', 'n/n', '{vacio}', 'ninguno', 'ninguna', 'no aplica', 'no', '-', '0', '00', 'x']);
+const vacio = x => VACIOS.has(norm(String(x ?? '')).replace(/\s+/g, ' ').trim());
+export const esVacio = vacio;
+
+// ----------------------------------------------------------------------------- catálogo
+/** "Tipo de fuente" del Excel -> destino en la licencia. Vacío o desconocido -> '' (lo decide el técnico). */
+export function destinoDeTipo(tipo) {
+  const t = norm(tipo || '');
+  if (/generador/.test(t)) return 'gen';
+  if (/sellad/.test(t) && /abiert/.test(t)) return 'sel+abi';
+  if (/sellad/.test(t)) return 'sel';
+  if (/abiert/.test(t)) return 'abi';
+  if (/servicio|apoyo/.test(t)) return 'ninguna';
+  return '';
+}
+
+/**
+ * Lee la hoja del catálogo (filas como listas de valores, la primera con los encabezados).
+ * Las columnas se buscan por su encabezado, así que pueden cambiar de orden o agregarse otras.
+ */
+export function leerCatalogo(filas) {
+  const enc = (filas[0] || []).map(h => norm(String(h ?? '')).trim());
+  const col = (...patrones) => enc.findIndex(h => patrones.every(p => p.test(h)));
+  const c = {
+    practica: col(/^practica/), tecnica: col(/^tecnica/), categoria: col(/^categoria/), tipo: col(/tipo de fuente/),
+    medico: col(/examen medico/), psicologico: col(/psicologico/), generadores: col(/certificado de generadores/),
+    fuentes: col(/certificado de fuentes/), valores: col(/rango de valores|valores/),
+  };
+  if (c.practica < 0 || c.tecnica < 0) throw new Error('El catálogo no tiene las columnas «Práctica» y «Técnica».');
+  const texto = (f, i) => (i < 0 || f[i] == null ? '' : String(f[i]).replace(/\s+/g, ' ').trim());
+  const sn = v => (/^s[ií]/i.test(v) ? 'Sí' : /^no/i.test(v) ? 'No' : '');
+  const res = [];
+  for (const f of filas.slice(1)) {
+    const practica = texto(f, c.practica), tecnica = texto(f, c.tecnica);
+    if (!practica) continue;
+    const tipo = texto(f, c.tipo);
+    res.push({
+      id: res.length + 1, practica, tecnica: tecnica || practica, categoria: texto(f, c.categoria), tipo, destino: destinoDeTipo(tipo),
+      req: { medico: sn(texto(f, c.medico)), psicologico: sn(texto(f, c.psicologico)), generadores: sn(texto(f, c.generadores)), fuentes: sn(texto(f, c.fuentes)) },
+      valores: c.valores < 0 || f[c.valores] == null ? '' : String(f[c.valores]).trim(),
+    });
+  }
+  return res;
+}
+
+/** Catálogo desde un libro de ExcelJS ya cargado (primera hoja). */
+export function catalogoDeLibro(wb) {
+  const hoja = wb.worksheets[0];
+  const texto = v => (v && v.richText ? v.richText.map(r => r.text).join('') : v && typeof v === 'object' && 'result' in v ? v.result : v);
+  const filas = [];
+  hoja.eachRow({ includeEmpty: true }, fila => { const a = []; for (let c = 1; c <= hoja.columnCount; c++) a.push(texto(fila.getCell(c).value)); filas.push(a); });
+  return leerCatalogo(filas);
+}
+
+export const practicasDe = cat => [...new Set(cat.map(r => r.practica))];
+export const tecnicasDe = (cat, practica) => cat.filter(r => r.practica === practica);
+export const filaCatalogo = (cat, practica, tecnica) => cat.find(r => r.practica === practica && r.tecnica === tecnica) || null;
+
+/** Destino por defecto: el de la técnica; sin técnica, el de la práctica si todas sus técnicas coinciden. */
+export function destinoPorDefecto(cat, practica, tecnica) {
+  const r = filaCatalogo(cat, practica, tecnica);
+  if (r) return r.destino;
+  const ds = [...new Set(tecnicasDe(cat, practica).map(x => x.destino))];
+  return ds.length === 1 ? ds[0] : '';
+}
+
+// ----------------------------------------------------------------------------- valores de referencia (columna J)
+const numero = s => parseFloat(String(s).replace(',', '.'));
+/** "90 kV; 15 mA" -> {energia: '90 kV', ma: '15'}. Sin datos o "NA" -> vacío. */
+export function valoresGenerador(texto) {
+  if (vacio(texto)) return { energia: '', ma: '' };
+  const e = String(texto).match(/(\d+(?:[.,]\d+)?)\s*(kVp|kV|MV|MeV|keV)\b/i);
+  const m = String(texto).match(/(\d+(?:[.,]\d+)?)\s*mA\b/i);
+  return { energia: e ? `${e[1]} ${e[2]}` : '', ma: m ? m[1] : '' };
+}
+/** "Ir-192: 3,7 TBq (100 Ci); Co-60: ..." -> radioisótopos y actividades, uno por línea. */
+export function valoresFuente(texto) {
+  // vacío, "NA" o valores de generador (la técnica se pasó a una fila de fuentes): nada que proponer
+  if (vacio(texto) || /\d\s*(kVp?|mA|MV|MeV)\b/i.test(texto)) return { radioisotopo: '', actividad: '' };
+  const iso = [], act = [];
+  for (const parte of String(texto).split(/[;\n]+/).map(s => s.trim()).filter(Boolean)) {
+    const m = parte.match(/^([^:]+):\s*(.+)$/);
+    if (m) { iso.push(m[1].trim()); act.push(m[2].trim()); } else iso.push(parte);
+  }
+  return { radioisotopo: iso.join('\n'), actividad: act.join('\n') };
+}
+/** De varios textos con número, el mayor (los máximos de la práctica). */
+function mayor(textos) {
+  const v = textos.filter(t => t && !Number.isNaN(numero(t)));
+  if (!v.length) return '';
+  return v.reduce((a, b) => (numero(b) > numero(a) ? b : a));
+}
+const unicos = lista => [...new Set(lista.filter(Boolean))];
+
+// ----------------------------------------------------------------------------- sugerencias a partir de la solicitud
+const VACIAS = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'en', 'con', 'y', 'e', 'o', 'a', 'al', 'para', 'por', 'un', 'una',
+  'equipo', 'equipos', 'uso', 'tecnica', 'practica', 'radiografia', 'radiografias', 'marca', 'modelo', 'tipo']);
+const raices = texto => unicos(norm(String(texto || '')).split(/[^a-z0-9ñ]+/)
+  .filter(p => p.length >= 3 && !VACIAS.has(p) && !/^\d+$/.test(p)).map(p => p.slice(0, 7)));
+// palabras que no indican la práctica (aparecen en casi cualquier solicitud): "rayos x", "radiación ionizante"
+const NO_PRACTICA = new Set(['rayos', 'radiaci', 'ioniza', 'generad']);
+const SEPARADOR = /[,;/\n)]|\s-\s|-|\s+y\s+|\s+e\s+/i;
+
+function indice(cat) {
+  if (cat._indice) return cat._indice;
+  const practicas = practicasDe(cat);
+  const rp = new Map(practicas.map(p => [p, raices(p).filter(x => !NO_PRACTICA.has(x))]));
+  const dfP = new Map();
+  for (const rs of rp.values()) for (const r of rs) dfP.set(r, (dfP.get(r) || 0) + 1);
+  const rt = new Map(cat.map(r => [r.id, raices(r.tecnica)]));
+  const dfT = new Map();
+  for (const rs of rt.values()) for (const r of rs) dfT.set(r, (dfT.get(r) || 0) + 1);
+  const ix = { practicas, rp, dfP, rt, dfT };
+  Object.defineProperty(cat, '_indice', { value: ix });
+  return ix;
+}
+
+/** Mejor opción única: [puntaje, cobertura]; si hay empate exacto en la cima, no se elige ninguna. */
+function mejorUnico(candidatos, conCobertura = true) {
+  const v = candidatos.filter(c => c.puntaje > 0).sort((a, b) => b.puntaje - a.puntaje || b.cobertura - a.cobertura);
+  if (!v.length) return null;
+  if (v[1] && Math.abs(v[1].puntaje - v[0].puntaje) < 1e-9 && (!conCobertura || v[1].cobertura === v[0].cobertura)) return null;
+  return v[0];
+}
+
+function puntajeTecnica(ix, segmento, filas, df, ignorar = []) {
+  const rs = raices(segmento).filter(x => !ignorar.includes(x));
+  return filas.map(r => {
+    const rt = ix.rt.get(r.id);
+    const comunes = rt.filter(x => rs.includes(x));
+    return { r, puntaje: comunes.reduce((s, x) => s + 1 / df(x), 0), cobertura: rt.length ? comunes.length / rt.length : 0 };
+  });
+}
+
+/** Elementos declarados por el solicitante (equipos y fuentes), con el texto que se usa para sugerir. */
+export function declarados(datos) {
+  const res = [];
+  (datos.equipos || []).forEach((e, i) => {
+    const textos = [e.practica, e.tecnica].filter(t => !vacio(t));
+    if (textos.length) res.push({ lista: 'equipos', i, textos, decl: e });
+  });
+  (datos.fuentes || []).forEach((f, i) => {
+    const textos = [f.nombre, f.practica].filter(t => !vacio(t));
+    if (textos.length) res.push({ lista: 'fuentes', i, textos, decl: f });
+  });
+  return res;
+}
+
+/** Sugerencia para un elemento declarado: [{practica, tecnica}] (puede ser vacía). */
+export function sugerirElemento(cat, textos) {
+  const ix = indice(cat);
+  const todas = raices(textos.join(' ')).filter(x => !NO_PRACTICA.has(x));
+  const pp = ix.practicas.map(p => {
+    const rp = ix.rp.get(p);
+    const comunes = rp.filter(x => todas.includes(x));
+    return { p, puntaje: comunes.reduce((s, x) => s + 1 / ix.dfP.get(x), 0), cobertura: rp.length ? comunes.length / rp.length : 0 };
+  });
+  const practica = mejorUnico(pp, false)?.p || null; // empate entre prácticas: se decide por la técnica
+  const segmentos = textos.flatMap(t => String(t).split(SEPARADOR)).map(s => s.trim()).filter(s => raices(s).length);
+  const res = [];
+  if (practica) {
+    // la práctica está clara: la técnica se busca solo dentro de ella
+    const filas = tecnicasDe(cat, practica);
+    const df = new Map();
+    for (const r of filas) for (const x of ix.rt.get(r.id)) df.set(x, (df.get(x) || 0) + 1);
+    for (const s of segmentos) {
+      // las palabras del nombre de la práctica no cuentan para la técnica ("intervencionismo" no es "Hemodinamia e Intervencionismo")
+      const m = mejorUnico(puntajeTecnica(ix, s, filas, x => df.get(x), ix.rp.get(practica)));
+      if (m && m.puntaje >= 0.5) res.push({ practica, tecnica: m.r.tecnica });
+    }
+    if (!res.length) res.push({ practica, tecnica: '' });
+  } else {
+    // práctica no reconocida: se busca la técnica en todo el catálogo (sumando lo que coincida con el nombre de la práctica)
+    const pPorNombre = new Map(pp.map(x => [x.p, x.puntaje]));
+    for (const s of segmentos) {
+      // la técnica debe coincidir por sí misma ("rayos x" no basta); el nombre de la práctica solo ayuda a desempatar
+      // ("industria" es parte del nombre de varias prácticas: no indica la técnica "Gammagrafía Industrial")
+      const cand = puntajeTecnica(ix, s, cat, x => ix.dfT.get(x), [...ix.rp.values()].flat()).map(c => (c.puntaje >= 0.3 ? { ...c, puntaje: c.puntaje + (pPorNombre.get(c.r.practica) || 0) } : { ...c, puntaje: 0 }));
+      const m = mejorUnico(cand, false); // sin práctica clara, un empate es ambiguo: lo decide el técnico
+      if (m && m.puntaje >= 0.5) res.push({ practica: m.r.practica, tecnica: m.r.tecnica });
+    }
+  }
+  return res;
+}
+
+/**
+ * Prácticas sugeridas para toda la solicitud, sin repetir. Una práctica sin técnica no se agrega si ya está con alguna técnica.
+ * Devuelve [{practica, tecnica, destino, origen: ['Equipo 1: ...']}] y la lista de lo declarado que no se reconoció.
+ */
+export function sugerirPracticas(cat, datos) {
+  const asignadas = [], sinReconocer = [];
+  for (const d of declarados(datos)) {
+    const etiqueta = `${d.lista === 'equipos' ? 'Equipo' : 'Fuente'} ${d.i + 1}: ${d.textos.join(' · ')}`;
+    const sug = sugerirElemento(cat, d.textos);
+    if (!sug.length) { sinReconocer.push(etiqueta); continue; }
+    for (const s of sug) {
+      let a = asignadas.find(x => x.practica === s.practica && x.tecnica === s.tecnica);
+      if (!a) { a = { practica: s.practica, tecnica: s.tecnica, destino: destinoPorDefecto(cat, s.practica, s.tecnica), origen: [] }; asignadas.push(a); }
+      if (!a.origen.some(o => o.lista === d.lista && o.i === d.i)) a.origen.push({ lista: d.lista, i: d.i, etiqueta });
+    }
+  }
+  // sin técnica y la misma práctica ya tiene técnica: se une a la primera con técnica
+  const res = asignadas.filter(a => a.tecnica || !asignadas.some(b => b.practica === a.practica && b.tecnica));
+  for (const a of asignadas) {
+    if (res.includes(a)) continue;
+    const b = res.find(x => x.practica === a.practica);
+    for (const o of a.origen) if (!b.origen.some(x => x.lista === o.lista && x.i === o.i)) b.origen.push(o);
+  }
+  const orden = a => cat.findIndex(r => r.practica === a.practica && (!a.tecnica || r.tecnica === a.tecnica));
+  res.sort((a, b) => orden(a) - orden(b));
+  return { asignadas: res, sinReconocer };
+}
+
+// ----------------------------------------------------------------------------- lo que va en la licencia
+const destinosDe = d => (d === 'sel+abi' ? ['sel', 'abi'] : d in FILAS ? [d] : []);
+export const nombreEnLicencia = practica => practica.toLocaleUpperCase('es');
+
+/**
+ * Agrupa las prácticas asignadas por fila de la licencia (una línea por práctica, aunque tenga varias técnicas).
+ * Devuelve {gen: [{practica, tecnicas, referencia: {...valores del catálogo}}], sel: [...], abi: [...]}.
+ */
+export function agrupar(cat, asignadas) {
+  const g = { gen: [], sel: [], abi: [] };
+  for (const a of asignadas || []) {
+    if (!a.practica) continue;
+    for (const f of destinosDe(a.destino)) {
+      let p = g[f].find(x => x.practica === a.practica);
+      if (!p) { p = { practica: a.practica, tecnicas: [], origen: [] }; g[f].push(p); }
+      if (a.tecnica && !p.tecnicas.includes(a.tecnica)) p.tecnicas.push(a.tecnica);
+      p.origen.push(...(a.origen || []));
+    }
+  }
+  for (const f of Object.keys(g)) {
+    for (const p of g[f]) {
+      const filas = p.tecnicas.map(t => filaCatalogo(cat, p.practica, t)).filter(Boolean);
+      if (f === 'gen') {
+        const v = filas.map(r => valoresGenerador(r.valores));
+        p.referencia = { energia: mayor(v.map(x => x.energia)), ma: mayor(v.map(x => x.ma)) };
+      } else {
+        const v = filas.map(r => valoresFuente(r.valores));
+        p.referencia = { radioisotopo: unicos(v.flatMap(x => x.radioisotopo.split('\n'))).join('\n'), actividad: unicos(v.flatMap(x => x.actividad.split('\n'))).join('\n') };
+      }
+    }
+  }
+  return g;
+}
+
+export const CAMPOS_FILA = { gen: ['practica', 'energia', 'ma'], sel: ['practica', 'radioisotopo', 'actividad'], abi: ['practica', 'radioisotopo', 'actividad'] };
+
+/** Valores por defecto de cada fila (prácticas y valores del catálogo, unidos con salto de línea). */
+export function valoresPorDefecto(grupos) {
+  const res = {};
+  for (const [f, campos] of Object.entries(CAMPOS_FILA)) {
+    const ps = grupos[f];
+    res[f] = {};
+    for (const c of campos) {
+      if (c === 'practica') res[f][c] = ps.map(p => nombreEnLicencia(p.practica)).join('\n');
+      else {
+        const v = ps.map(p => p.referencia[c] || '');
+        res[f][c] = v.some(Boolean) ? v.join('\n').replace(/\n+$/, '') : '';
+      }
+    }
+  }
+  res.todas = { practica: unicos(['gen', 'sel', 'abi'].flatMap(f => grupos[f].map(p => nombreEnLicencia(p.practica)))).join('\n') };
+  return res;
+}
+
+/** Requisitos según el catálogo: {clave: {valor: 'Sí'|'No'|'Sin información', por: [técnicas]}}. */
+export function requisitos(cat, asignadas) {
+  const filas = [];
+  for (const a of asignadas || []) {
+    if (!a.practica) continue;
+    if (a.tecnica) { const r = filaCatalogo(cat, a.practica, a.tecnica); if (r) filas.push(r); } else filas.push(...tecnicasDe(cat, a.practica).map(r => ({ ...r, _sinTecnica: true })));
+  }
+  const res = {};
+  for (const k of Object.keys(REQUISITOS)) {
+    const si = filas.filter(r => r.req[k] === 'Sí' && !r._sinTecnica);
+    const sinDato = filas.filter(r => !r.req[k] || r._sinTecnica);
+    res[k] = si.length ? { valor: 'Sí', por: unicos(si.map(r => `${r.practica} – ${r.tecnica}`)) }
+      : sinDato.length ? { valor: 'Sin información', por: [] } : filas.length ? { valor: 'No', por: [] } : { valor: '', por: [] };
+  }
+  return res;
+}
+
+/** Variables para el mapeo: {gen_practica}, {gen_energia}, {gen_ma}, {sel_...}, {abi_...} y {practicas} (todas). */
+export function variablesPracticas(filas) {
+  const v = {};
+  for (const [f, campos] of Object.entries(CAMPOS_FILA)) for (const c of campos) v[`${f}_${c}`] = String(filas?.[f]?.[c] ?? '').trim();
+  v.practicas = filas?.todas && 'practica' in filas.todas ? String(filas.todas.practica ?? '').trim()
+    : unicos(['gen', 'sel', 'abi'].flatMap(f => v[`${f}_practica`].split('\n').map(s => s.trim()))).join('\n');
+  return v;
+}

@@ -177,4 +177,12 @@ export const REGLAS = {
   practica_inst: { filtro: v => v.toUpperCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/ {2,}/g, ' '), alSalir: v => v.trim() },
   horas: { filtro: v => { const d = v.replace(/\D/g, '').slice(0, 3); return +d > 168 ? null : d; }, teclado: 'numeric', max: 3,
     ayuda: 'Máximo 168 (horas de una semana).' },
+  // filas de prácticas de la licencia (una línea por práctica)
+  lic_practica: { filtro: v => v.toLocaleUpperCase('es'), alSalir: lineas(l => l.trim()) },
+  lic_energia: { alSalir: lineas(l => (/^\d+(?:[.,]\d+)?$/.test(l.trim()) ? `${l.trim()} kV` : l.trim().replace(/^(\d+(?:[.,]\d+)?)\s*kv$/i, '$1 kV'))),
+    ayuda: 'Un número solo se completa con «kV».' },
+  lic_ma: { alSalir: lineas(l => l.trim().replace(/\s*m\s*a(mp)?\.?$/i, '')), ayuda: 'Solo el número (la licencia ya dice «mA»).' },
+  lic_texto: { alSalir: lineas(l => l.trim()) },
 };
+/** Aplica un arreglo a cada línea y quita las líneas vacías del final. */
+function lineas(fn) { return v => v.split('\n').map(fn).join('\n').replace(/\n+$/, ''); }

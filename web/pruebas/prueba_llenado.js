@@ -6,8 +6,9 @@ import { fileURLToPath } from 'node:url';
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { extraer } from '../src/extractor.js';
+import { extraer, norm } from '../src/extractor.js';
 import { llenar, vistaPrevia, tipoDesdePdf, buscarPlantilla } from '../src/llenador.js';
+import { catalogoDeLibro, sugerirPracticas, agrupar, valoresPorDefecto } from '../src/practicas.js';
 
 const [carpeta, rutaEsperado, salida] = process.argv.slice(2);
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -17,6 +18,9 @@ const nombresPlantillas = fs.readdirSync(dirPlantillas);
 const esperado = JSON.parse(fs.readFileSync(rutaEsperado, 'utf8'));
 fs.mkdirSync(salida, { recursive: true });
 const libs = { ExcelJS, JSZip };
+const libroCatalogo = new ExcelJS.Workbook();
+await libroCatalogo.xlsx.readFile(path.join(RAIZ, 'Clasificacion_practicas_categoria_riesgo.xlsx'));
+const catalogo = catalogoDeLibro(libroCatalogo);
 
 function medidas(buf) { // ancho/alto de JPEG o PNG
   if (buf[0] === 0x89 && buf[1] === 0x50) return { extension: 'png', ancho: buf.readUInt32BE(16), alto: buf.readUInt32BE(20) };
@@ -30,6 +34,18 @@ function medidas(buf) { // ancho/alto de JPEG o PNG
 }
 const fechaTxt = v => (v instanceof Date ? v.toISOString().slice(0, 10) : v);
 
+const INTENCIONALES = /^(nombre|profesion|especialidad|practica|potencial|energia|ma maximo|radioisotopo|actividad maxima|campo de aplicacion)/;
+const cacheEnc = new Map();
+async function encabezados(nomPl, mt) {
+  if (!cacheEnc.has(nomPl)) {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.readFile(path.join(dirPlantillas, nomPl));
+    const h = [];
+    wb.getWorksheet(mt.hoja_datos).getRow(1).eachCell({ includeEmpty: true }, (c, n) => { h[n - 1] = norm(String(c.text ?? '')).replace(/\s+/g, ' ').trim(); });
+    cacheEnc.set(nomPl, h);
+  }
+  return cacheEnc.get(nomPl);
+}
 let casos = 0, iguales = 0;
 const generados = [];
 for (const dir of fs.readdirSync(carpeta).sort()) {
@@ -39,6 +55,9 @@ for (const dir of fs.readdirSync(carpeta).sort()) {
   const img = archivos.find(f => /\.(jpe?g|png)$/i.test(f));
   const exp = dir.slice(0, 11);
   const datos = await extraer(pdfjsLib, new Uint8Array(fs.readFileSync(path.join(d, pdf))));
+  // prácticas: lo que sugiere el catálogo (en la página el técnico lo confirma o cambia)
+  datos.practicas_asignadas = sugerirPracticas(catalogo, datos).asignadas;
+  datos.filas_licencia = valoresPorDefecto(agrupar(catalogo, datos.practicas_asignadas));
   const tipoDetectado = tipoDesdePdf(datos);
   for (const tipo of ['1', '2', '3', '4', '5']) {
     for (const oficina of ['OTC', 'OTG', 'OTQ']) {
@@ -49,8 +68,12 @@ for (const dir of fs.readdirSync(carpeta).sort()) {
       const py = esperado[`${exp}|${tipo}|${oficina}`];
       casos++;
       const faltanJs = avisos.filter(a => a.startsWith('Encabezado no encontrado')).map(a => a.split(': ')[1]);
-      if (JSON.stringify(js) === JSON.stringify(py.escrituras) && JSON.stringify(faltanJs) === JSON.stringify(py.faltan)) iguales++;
-      else console.log(`DIFERENCIA ${exp} tipo ${tipo} ${oficina}\n  py: ${JSON.stringify(py.escrituras)}\n  js: ${JSON.stringify(js)}`);
+      // Cambios intencionales respecto de la versión Python: nombre (apellidos primero), profesión/especialidad (varios títulos)
+      // y prácticas (catálogo oficial). Todo lo demás debe seguir idéntico.
+      const enc = await encabezados(nomPl, mapeo.tipos[tipo]);
+      const otras = l => l.filter(([c]) => !INTENCIONALES.test(enc[c - 1] || ''));
+      if (JSON.stringify(otras(js)) === JSON.stringify(otras(py.escrituras)) && JSON.stringify(faltanJs) === JSON.stringify(py.faltan)) iguales++;
+      else if (process.env.DETALLE) console.log(`DIFERENCIA ${exp} tipo ${tipo} ${oficina}\n  py: ${JSON.stringify(py.escrituras)}\n  js: ${JSON.stringify(js)}`);
       // Se generan archivos: cada expediente con su tipo detectado (OTQ) y el primer expediente con las 15 combinaciones
       const generar = (tipo === tipoDetectado && oficina === 'OTQ') || dir === fs.readdirSync(carpeta).sort()[0];
       if (!generar) continue;
@@ -59,9 +82,9 @@ for (const dir of fs.readdirSync(carpeta).sort()) {
       const r = await llenar(libs, { datos, tipo, mapeo, plantilla, foto });
       const nombre = `${exp}_T${tipo}_${oficina}.xlsx`;
       fs.writeFileSync(path.join(salida, nombre), r.archivo);
-      if (r.nombre !== py.nombre) console.log(`NOMBRE distinto ${exp}: py=${py.nombre} js=${r.nombre}`);
+      if (process.env.DETALLE && r.nombre !== py.nombre) console.log(`NOMBRE distinto ${exp}: py=${py.nombre} js=${r.nombre}`);
       generados.push(nombre);
     }
   }
 }
-console.log(`\nPlan de llenado idéntico a Python: ${iguales}/${casos} casos | archivos generados: ${generados.length}`);
+console.log(`\nPlan de llenado idéntico a Python (sin contar nombre, profesión, especialidad y prácticas): ${iguales}/${casos} casos | archivos generados: ${generados.length}`);

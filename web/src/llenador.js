@@ -1,6 +1,7 @@
 // Llenado de la plantilla Excel con ExcelJS. Traducción de llenador.py + correcciones necesarias para ExcelJS.
 // No depende del navegador: recibe la plantilla y la foto ya leídas (las pruebas lo ejecutan en Node).
 import { norm } from './extractor.js';
+import { variablesPracticas } from './practicas.js';
 
 export const TIPOS_PDF = { profesional: '1', especialista: '2', auxiliar: '3', mantenimiento: '4', osr: '5' };
 const VACIOS = new Set(['', 'na', 'n/a', '{vacio}', 'ninguno', 'no aplica', '-']);
@@ -26,7 +27,7 @@ const vacio = x => VACIOS.has(norm(String(x)).trim());
 /** Campos planos disponibles para las plantillas {campo} del mapeo. */
 export function variables(datos, mapeoTipo) {
   const v = {};
-  for (const [k, x] of Object.entries(datos)) if (!Array.isArray(x)) v[k] = vacio(x) ? '' : String(x);
+  for (const [k, x] of Object.entries(datos)) if (x === null || typeof x !== 'object') v[k] = vacio(x) ? '' : String(x ?? '');
   for (const [lista, pref] of [['equipos', 'equipo'], ['fuentes', 'fuente'], ['cursos', 'curso']]) {
     (datos[lista] || []).forEach((el, i) => {
       for (const [k, x] of Object.entries(el)) v[`${pref}${i + 1}_${k}`] = vacio(x) ? '' : String(x);
@@ -34,6 +35,8 @@ export function variables(datos, mapeoTipo) {
   }
   const inst = [datos.inst_razon_social || '', ...(datos.otras_instituciones || []).map(o => o.razon_social || '')];
   inst.filter(Boolean).forEach((nom, i) => { v[`institucion${i + 1}`] = nom; });
+  // prácticas asignadas por el técnico según el catálogo (filas de la licencia)
+  Object.assign(v, variablesPracticas(datos.filas_licencia));
   v.tipo_corto = mapeoTipo.nombre || '';
   return v;
 }
@@ -248,7 +251,10 @@ function ajustarTextosLargos(ws) {
     let siguiente = false;
     fila.eachCell(celda => {
       if (siguiente && celda.value != null && celda.value !== '') {
-        celda.style = { ...celda.style, alignment: { ...(celda.alignment || {}), wrapText: false, shrinkToFit: true } };
+        // "justificado"/"distribuido" hacen que Excel parta el texto e ignore "Reducir hasta ajustar": en una línea, izquierda se ve igual
+        const al = { ...(celda.alignment || {}), wrapText: false, shrinkToFit: true };
+        if (['justify', 'distributed'].includes(al.horizontal)) al.horizontal = 'left';
+        celda.style = { ...celda.style, alignment: al };
         siguiente = false;
         return;
       }

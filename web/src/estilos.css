@@ -60,9 +60,9 @@ main { max-width: 980px; margin: 1.25rem auto; padding: 0 1.25rem; display: grid
 .resumen-datos { flex: 1; min-width: 260px; }
 .archivo-pdf { margin: 0 0 .7rem; font-size: .85rem; color: var(--suave); word-break: break-all; }
 .campo-tipo { display: grid; gap: .25rem; font-weight: 600; font-size: .9rem; max-width: 420px; }
-select, input[type=text] { font: inherit; font-size: .95rem; padding: .45rem .6rem; border: 1.5px solid var(--borde-campo); border-radius: 6px;
+select, input[type=text], textarea { font: inherit; font-size: .95rem; padding: .45rem .6rem; border: 1.5px solid var(--borde-campo); border-radius: 6px;
   background: #fff; color: var(--texto); width: 100%; min-width: 0; }
-select:focus, input[type=text]:focus { border-color: var(--primario); outline: 3px solid #9fd3c4; outline-offset: 0; }
+select:focus, input[type=text]:focus, textarea:focus { border-color: var(--primario); outline: 3px solid #9fd3c4; outline-offset: 0; }
 input::placeholder { color: #8b97a3; }
 .plantilla { margin: .6rem 0 0; font-size: .85rem; }
 
@@ -77,8 +77,8 @@ input::placeholder { color: #8b97a3; }
 .campo.ancho { grid-column: 1 / -1; }
 .campo label { font-size: .82rem; font-weight: 600; color: #2b3846; }
 .control { display: flex; gap: .35rem; align-items: center; }
-.campo.cambiado input, .campo.cambiado select { border-color: #c99700; background: #fffbea; }
-.campo.con-aviso input, .campo.con-aviso select { border-color: var(--naranja); }
+.campo.cambiado input, .campo.cambiado select, .campo.cambiado textarea { border-color: #c99700; background: #fffbea; }
+.campo.con-aviso input, .campo.con-aviso select, .campo.con-aviso textarea { border-color: var(--naranja); }
 .aviso-campo { color: var(--naranja); font-size: .78rem; font-weight: 600; }
 .aviso-campo:empty { display: none; }
 .campo.con-aviso .aviso-campo::before { content: "⚠ "; }
@@ -125,3 +125,32 @@ input::placeholder { color: #8b97a3; }
   border-left: 5px solid #2f5fb3; border-radius: 6px; padding: .55rem .75rem; }
 .bloqueos { margin-top: 1rem; background: #fdecec; border: 2px solid #e35d5d; border-radius: 8px; padding: .7rem .9rem; color: #b91c1c; font-size: .88rem; }
 .bloqueos ul { margin: .3rem 0 0; padding-left: 1.2rem; }
+
+/* Prácticas según el catálogo oficial */
+textarea { resize: vertical; line-height: 1.35; }
+.practicas { margin-top: 1rem; }
+.practicas h4 { margin: 1.1rem 0 .35rem; font-size: .92rem; color: #2b3846; }
+.practicas h4:first-child { margin-top: 0; }
+.practicas table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.practicas th { text-align: left; color: #2b3846; font-weight: 600; padding: .25rem .3rem; font-size: .78rem; border-bottom: 1px solid var(--borde); }
+.practicas td { padding: .25rem .3rem; vertical-align: top; }
+.practicas .declarado td { border-bottom: 1px solid #e1e6eb; }
+.practicas .sin-sugerencia { color: var(--naranja); font-weight: 600; }
+.practicas .asignadas td:nth-child(1) { width: 26%; }
+.practicas .asignadas td:nth-child(2) { width: 30%; }
+.practicas .asignadas td:nth-child(3) { width: 20%; }
+.practicas .centro { text-align: center; padding-top: .55rem; }
+.practicas .origen { white-space: pre-line; color: var(--suave); font-size: .75rem; }
+.practicas .restablecer { width: 1.6rem; height: 1.6rem; font-size: .9rem; }
+.practicas select { font-size: .85rem; padding: .35rem .4rem; }
+.practicas .vacia { color: var(--suave); font-size: .85rem; margin: .2rem 0; }
+.botones-practicas { display: flex; gap: 1.2rem; margin: .4rem 0; }
+.fila-licencia { border: 1px solid var(--borde); border-radius: 8px; padding: .6rem .8rem .7rem; margin-top: .6rem; }
+.fila-licencia h5 { margin: 0 0 .4rem; font-size: .88rem; color: var(--primario-osc); }
+.referencias { margin: .5rem 0 0; padding-left: 1.1rem; font-size: .78rem; color: var(--suave); }
+.requisitos { margin-top: 1rem; background: #eef3fb; border: 1px solid #c9d8ef; border-left: 5px solid #3b6fc4; border-radius: 6px; padding: .6rem .8rem; color: #1e3a6b; font-size: .88rem; }
+.requisitos ul { margin: .3rem 0 0; padding-left: 1.2rem; }
+.req-sí { color: #0b5d4b; }
+.req-no { color: #4a5663; }
+.req-sin-información { color: var(--naranja); }
+@media (max-width: 760px) { .practicas table { min-width: 640px; } .practicas { overflow-x: auto; } }

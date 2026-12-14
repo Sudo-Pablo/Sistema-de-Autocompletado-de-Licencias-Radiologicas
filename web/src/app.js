@@ -3,9 +3,11 @@ import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import * as pdfjsWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import ExcelJS from 'exceljs/dist/exceljs.min.js';
 import JSZip from 'jszip';
-import { plantillas as PLANTILLAS_B64, mapeo as MAPEO } from 'recursos:datos';
+import { plantillas as PLANTILLAS_B64, mapeo as MAPEO, catalogo as CATALOGO } from 'recursos:datos';
 import { extraer, advertencias, norm } from './extractor.js';
 import { llenar, planificar, variables, tipoDesdePdf, buscarPlantilla, nombreArchivo } from './llenador.js';
+import { sugerirPracticas, agrupar, valoresPorDefecto, requisitos, practicasDe, tecnicasDe, filaCatalogo, destinoPorDefecto,
+  FILAS, DESTINOS, REQUISITOS, CAMPOS_FILA, esVacio } from './practicas.js';
 import { REGLAS, PROVINCIAS, NOMBRES_PROVINCIAS, provinciaOficial, ciudadOficial, provinciaDeCiudad, conTildes, fechaDdMmAaaa, generoOficial } from './campos.js';
 
 // pdf.js corre en la misma página (sin "worker" aparte): funciona igual con doble clic (file://) que en la web,
@@ -48,7 +50,7 @@ const SECCIONES = [
   { titulo: 'Datos personales', campos: ['cedula', 'nombres', 'apellidos', 'genero', 'fecha_nacimiento', 'provincia', 'ciudad', 'direccion', 'celular', 'correo'] },
   { titulo: 'Datos profesionales', campos: ['titulo', 'especialidad'] },
   { titulo: 'Institución de trabajo', campos: ['inst_razon_social'], listas: ['otras_instituciones'] },
-  { titulo: 'Prácticas solicitadas', campos: ['renovacion'], listas: ['equipos', 'fuentes'] },
+  { titulo: 'Prácticas solicitadas', campos: ['renovacion'], practicas: true },
 ];
 const OCULTOS = new Set(['codigo']); // no va en la licencia
 const ANCHOS = new Set(['titulo', 'especialidad', 'inst_razon_social', 'direccion', 'correo', 'inst_direccion', 'funciones', 'tramite', 'descripcion_actualizacion']);
@@ -185,6 +187,7 @@ async function cargar(archivos) {
     }
     if (!datos) throw new Error('El PDF no parece una solicitud de licencia de GOB.EC (no se encontraron cédula ni tipo de licencia). Si es un documento escaneado, no tiene texto que leer.');
     estado.datos = normalizar(datos);
+    iniciarPracticas(estado.datos);
     estado.original = structuredClone(estado.datos);
     estado.pdf = pdf.name + (pdfs.length > 1 ? `  (se usó este de ${pdfs.length} PDF)` : '');
     estado.imagenes = imagenes;
@@ -196,7 +199,7 @@ async function cargar(archivos) {
     $('archivoPdf').textContent = `PDF: ${estado.pdf}`;
     $('paso3').classList.remove('oculto');
     $('paso4').classList.remove('oculto');
-    mensaje('estado', `Listo: ${[datos.nombres, datos.apellidos].filter(Boolean).join(' ') || 'solicitud leída'}. Revise los datos abajo.`, 'ok');
+    mensaje('estado', `Listo: ${[estado.datos.apellidos, estado.datos.nombres].filter(Boolean).join(' ') || 'solicitud leída'}. Revise los datos abajo.`, 'ok');
     mensaje('estadoGenerar', '');
     dibujarCampos();
     actualizar();
@@ -228,11 +231,14 @@ function normalizar(d) {
 /** Campos del PDF que usa el mapeo del tipo elegido. */
 function camposUsados(tipo) {
   const mt = MAPEO.tipos[tipo];
-  const usados = new Set(), listas = new Set();
+  const usados = new Set(), listas = new Set(), filas = new Set();
   for (const c of mt.columnas || []) {
     for (const [, campo] of String(c.valor).matchAll(/\{([^{}]+)\}/g)) {
       const m = campo.match(/^(equipo|fuente|curso|institucion)(\d+)(?:_(.+))?$/);
-      if (!m) usados.add(campo);
+      const f = campo.match(/^(gen|sel|abi)_[a-z]+$/);
+      if (f) filas.add(f[1]);
+      else if (campo === 'practicas') filas.add('todas');
+      else if (!m) usados.add(campo);
       else if (m[1] === 'equipo') listas.add('equipos');
       else if (m[1] === 'fuente') listas.add('fuentes');
       else if (m[1] === 'institucion') { usados.add('inst_razon_social'); if (+m[2] > 1) listas.add('otras_instituciones'); }
@@ -240,7 +246,7 @@ function camposUsados(tipo) {
   }
   usados.delete('tipo_corto');
   for (const k of OCULTOS) usados.delete(k);
-  return { usados, listas };
+  return { usados, listas, filas };
 }
 
 let idCampo = 0;
@@ -251,7 +257,7 @@ const botonRestablecer = alPulsar => el('button', { type: 'button', class: 'rest
  * Un campo: entrada (o menú) + botón amarillo para restablecer + aviso naranja.
  * cont/orig: objeto con el valor actual y con el leído de la solicitud (null = fila nueva, sin restablecer).
  */
-function crearCampo(k, cont, orig, { etiqueta, regla, opciones, compacto = false, alCambiar, aviso: avisoPropio, error: fnError, nota, maximo } = {}) {
+function crearCampo(k, cont, orig, { etiqueta, regla, opciones, compacto = false, alCambiar, aviso: avisoPropio, error: fnError, nota, maximo, multilinea, vacia = '— Elija —' } = {}) {
   const r = REGLAS[regla ?? k] || {};
   const fnAviso = avisoPropio || r.aviso;
   const id = `campo${++idCampo}`;
@@ -259,10 +265,10 @@ function crearCampo(k, cont, orig, { etiqueta, regla, opciones, compacto = false
   if (opciones) {
     entrada = el('select', { id, 'data-campo': k });
     const poner = () => {
-      const ops = opciones();
+      const ops = opciones().map(o => (Array.isArray(o) ? o : [o, o])); // [valor, texto]
       const v = cont[k] ?? '';
-      const lista = [['', '— Elija —'], ...ops.map(o => [o, o])];
-      if (v && !ops.includes(v)) lista.push([v, `${v} (según la solicitud)`]);
+      const lista = [['', vacia], ...ops];
+      if (v && !ops.some(o => o[0] === v)) lista.push([v, `${v} (según la solicitud)`]);
       entrada.replaceChildren(...lista.map(([val, txt]) => el('option', { value: val }, txt)));
       entrada.value = v;
     };
@@ -270,8 +276,10 @@ function crearCampo(k, cont, orig, { etiqueta, regla, opciones, compacto = false
     poner();
     entrada.addEventListener('change', () => { cont[k] = entrada.value; alCambiar?.(); refrescar(); despues(actualizar); });
   } else {
-    entrada = el('input', { id, 'data-campo': k, type: 'text', value: cont[k] ?? '', spellcheck: 'false', autocomplete: 'off',
-      inputmode: r.teclado, placeholder: r.marcador, maxlength: r.max });
+    entrada = multilinea
+      ? el('textarea', { id, 'data-campo': k, rows: multilinea, spellcheck: 'false', autocomplete: 'off' })
+      : el('input', { id, 'data-campo': k, type: 'text', spellcheck: 'false', autocomplete: 'off', inputmode: r.teclado, placeholder: r.marcador, maxlength: r.max });
+    entrada.value = cont[k] ?? '';
     entrada.addEventListener('input', () => {
       if (r.filtro) {
         const pos = entrada.selectionStart ?? entrada.value.length;
@@ -285,6 +293,7 @@ function crearCampo(k, cont, orig, { etiqueta, regla, opciones, compacto = false
         }
       }
       cont[k] = entrada.value;
+      alCambiar?.();
       refrescar();
       despues(actualizar);
     });
@@ -295,6 +304,7 @@ function crearCampo(k, cont, orig, { etiqueta, regla, opciones, compacto = false
       if (final === entrada.value) return;
       entrada.value = final;
       cont[k] = entrada.value;
+      alCambiar?.();
       refrescar();
       despues(actualizar);
     });
@@ -406,9 +416,170 @@ function tablaLista(nombre) {
     } }, '+ Agregar fila'));
 }
 
+// ----------------------------------------------------------------------------- prácticas (catálogo oficial)
+// Lo que escribe el solicitante en GOB.EC es libre: el sistema SUGIERE prácticas del catálogo y el técnico/revisor decide.
+let idAsignada = 0;
+function iniciarPracticas(d) {
+  const { asignadas, sinReconocer } = sugerirPracticas(CATALOGO, d);
+  d.practicas_asignadas = asignadas.map(a => ({ ...a, id: ++idAsignada }));
+  d.practicas_sin_reconocer = sinReconocer;
+  d.filas_licencia = {};
+  recalcularFilas(d);
+}
+
+/** Valores de cada fila: los del catálogo, salvo lo que el técnico haya escrito a mano. */
+function recalcularFilas(d) {
+  const def = valoresPorDefecto(agrupar(CATALOGO, d.practicas_asignadas));
+  for (const [f, valores] of Object.entries(def)) {
+    const cur = d.filas_licencia[f] = d.filas_licencia[f] || {};
+    const ant = cur._def || {};
+    for (const [c, v] of Object.entries(valores)) if (cur[c] === undefined || cur[c] === (ant[c] ?? '')) cur[c] = v;
+    cur._def = valores;
+  }
+}
+
+const reglaFila = (f, c) => (c === 'practica' ? 'lic_practica' : c === 'energia' ? 'lic_energia' : c === 'ma' ? 'lic_ma' : 'lic_texto');
+const ROTULOS_FILA = { practica: 'Práctica (una por línea)', energia: 'Potencial / energía máxima', ma: 'mA máximo', radioisotopo: 'Radioisótopo', actividad: 'Actividad máxima' };
+const nombreDestino = dest => (DESTINOS[dest] || 'sin fila elegida').replace(/ \(.*\)$/, '');
+const lineasDe = v => Math.max(1, String(v ?? '').split('\n').length);
+
+/** Avisos naranjas de la sección de prácticas (no impiden generar). */
+function avisosPracticas(filasVis) {
+  const d = estado.datos, res = [];
+  const asignadas = d.practicas_asignadas || [];
+  for (const e of d.practicas_sin_reconocer || []) res.push(`no se reconoció en el catálogo «${e}»: asígnelo a mano si corresponde.`);
+  if (!asignadas.length) res.push('no hay prácticas asignadas: las filas de prácticas quedarán como en la plantilla (XXXXXXXX). Agréguelas si corresponde.');
+  for (const a of asignadas) {
+    if (!a.practica) { res.push('hay una fila sin práctica elegida.'); continue; }
+    if (!a.tecnica) res.push(`${a.practica}: elija la técnica (para ver la categoría, los requisitos y los valores del catálogo).`);
+    if (!a.destino) res.push(`${a.practica}: elija en qué fila de la licencia va (el catálogo no indica el tipo de fuente).`);
+    for (const o of a.origen || []) {
+      const declarado = o.lista === 'fuentes' ? 'fuente' : 'equipo generador';
+      if ((o.lista === 'fuentes' && a.destino === 'gen') || (o.lista === 'equipos' && ['sel', 'abi', 'sel+abi'].includes(a.destino))) {
+        res.push(`«${o.etiqueta}» se declaró como ${declarado}, pero en el catálogo corresponde a «${nombreDestino(a.destino)}».`);
+      }
+    }
+  }
+  for (const f of ['gen', 'sel', 'abi']) {
+    const fila = d.filas_licencia?.[f];
+    if (!filasVis.has(f) || !fila?.practica) continue;
+    const n = lineasDe(String(fila.practica).trim());
+    for (const c of CAMPOS_FILA[f].slice(1)) {
+      const v = String(fila[c] ?? '').trim();
+      if (!v) res.push(`${FILAS[f]}: falta «${ROTULOS_FILA[c]}» (el catálogo aún no tiene el valor): escríbalo.`);
+      else if (n > 1 && lineasDe(v) !== n) res.push(`${FILAS[f]}: hay ${n} prácticas pero ${lineasDe(v)} línea(s) en «${ROTULOS_FILA[c]}»: escriba un valor por práctica, en el mismo orden.`);
+    }
+  }
+  return res;
+}
+
+function panelPracticas(filasVis) {
+  const caja = el('div', { class: 'practicas' });
+  const dibujar = () => caja.replaceChildren(...contenidoPracticas(filasVis, () => { recalcularFilas(estado.datos); dibujar(); despues(actualizar); }));
+  dibujar();
+  return caja;
+}
+
+function contenidoPracticas(filasVis, cambio) {
+  const d = estado.datos, o = estado.original || {};
+  const asignadas = d.practicas_asignadas = d.practicas_asignadas || [];
+  const grupos = agrupar(CATALOGO, asignadas);
+  const res = [];
+
+  // 1) Lo declarado (solo referencia)
+  const decl = [
+    ...(d.equipos || []).map((e, i) => ({ lista: 'equipos', i, como: 'Equipo generador', texto: [e.practica, e.tecnica], valores: [e.energia, e.ma_maximo && `${e.ma_maximo} mA`.replace(/mA mA$/i, 'mA')] })),
+    ...(d.fuentes || []).map((f, i) => ({ lista: 'fuentes', i, como: `Fuente${f.tipo_de_fuente ? ` (${f.tipo_de_fuente.toLowerCase()})` : ''}`, texto: [f.nombre, f.practica], valores: [f.actividad] })),
+  ].filter(x => x.texto.some(t => !esVacio(t))); // "NA", "N/A", "0"…: no declaró nada
+  const limpio = v => String(v ?? '').trim();
+  const asignadoA = (lista, i) => asignadas.filter(a => a.origen?.some(x => x.lista === lista && x.i === i))
+    .map(a => `${a.practica}${a.tecnica ? ` – ${a.tecnica}` : ''} → ${nombreDestino(a.destino)}`);
+  res.push(el('h4', {}, 'Lo que declaró el solicitante'),
+    el('p', { class: 'ayuda-campo' }, 'Texto libre de GOB.EC: solo sirve de referencia. Lo que va en la licencia se decide abajo.'),
+    decl.length ? el('table', { class: 'declarado' },
+      el('thead', {}, el('tr', {}, ...['Declarado como', 'Práctica / técnica / nombre', 'Valores', 'Sugerencia del sistema'].map(t => el('th', {}, t)))),
+      el('tbody', {}, ...decl.map(x => {
+        const sug = asignadoA(x.lista, x.i);
+        return el('tr', {}, el('td', {}, `${x.como} ${x.i + 1}`), el('td', {}, x.texto.filter(t => !esVacio(t)).map(limpio).join(' · ') || '—'),
+          el('td', {}, x.valores.filter(t => !esVacio(t)).map(limpio).join(' / ') || '—'),
+          el('td', { class: sug.length ? '' : 'sin-sugerencia' }, sug.length ? sug.join('; ') : 'Sin coincidencia en el catálogo'));
+      }))) : el('p', { class: 'vacia' }, 'La solicitud no declara equipos ni fuentes.'));
+
+  // 2) Prácticas asignadas (catálogo)
+  const filasTabla = asignadas.map((a, idx) => {
+    const origA = (o.practicas_asignadas || []).find(x => x.id === a.id) || null;
+    const ts = () => tecnicasDe(CATALOGO, a.practica).map(r => r.tecnica);
+    const cat = filaCatalogo(CATALOGO, a.practica, a.tecnica);
+    return el('tr', {},
+      el('td', {}, crearCampo('practica', a, origA, { etiqueta: 'Práctica', compacto: true, opciones: () => practicasDe(CATALOGO),
+        alCambiar: restablecido => {
+          if (restablecido && origA) { a.tecnica = origA.tecnica; a.destino = origA.destino; } else {
+            const t = ts(); a.tecnica = t.length === 1 ? t[0] : ''; a.destino = destinoPorDefecto(CATALOGO, a.practica, a.tecnica);
+          }
+          cambio();
+        } })),
+      el('td', {}, crearCampo('tecnica', a, origA, { etiqueta: 'Técnica', compacto: true, opciones: ts, vacia: '— Sin precisar —',
+        alCambiar: restablecido => { a.destino = restablecido && origA ? origA.destino : destinoPorDefecto(CATALOGO, a.practica, a.tecnica); cambio(); } })),
+      el('td', {}, crearCampo('destino', a, origA, { etiqueta: 'Fila en la licencia', compacto: true, opciones: () => Object.entries(DESTINOS), alCambiar: cambio })),
+      el('td', { class: 'centro' }, cat?.categoria || '—'),
+      el('td', { class: 'origen', title: (a.origen || []).map(x => x.etiqueta).join('\n') },
+        a.origen?.length ? a.origen.map(x => `${x.lista === 'equipos' ? 'Equipo generador' : 'Fuente'} ${x.i + 1}`).join(', ') : 'Agregada por el técnico'),
+      el('td', {}, el('button', { type: 'button', class: 'enlace', title: 'Quitar esta práctica', onclick: () => { asignadas.splice(idx, 1); cambio(); } }, 'Quitar')));
+  });
+  const apoyo = asignadas.filter(a => a.destino === 'ninguna' && a.practica);
+  res.push(el('h4', {}, 'Prácticas a licenciar (catálogo oficial)'),
+    el('p', { class: 'nota-campo' }, el('b', {}, 'Nota: '), 'el sistema sugiere la práctica según lo declarado. Verifique qué solicita realmente el usuario: cambie, quite o agregue prácticas. Varias técnicas de una misma práctica salen en una sola línea de la licencia.'),
+    asignadas.length ? el('table', { class: 'asignadas' },
+      el('thead', {}, el('tr', {}, ...['Práctica', 'Técnica', 'Fila en la licencia', 'Cat.', 'Según lo declarado en', ''].map(t => el('th', {}, t)))),
+      el('tbody', {}, ...filasTabla)) : el('p', { class: 'vacia' }, 'No hay prácticas asignadas.'),
+    el('div', { class: 'botones-practicas' },
+      el('button', { type: 'button', class: 'enlace', onclick: () => { asignadas.push({ practica: '', tecnica: '', destino: '', origen: [], id: ++idAsignada }); cambio(); } }, '+ Agregar práctica'),
+      el('button', { type: 'button', class: 'enlace', title: 'Descartar los cambios de esta sección y volver a lo que sugirió el sistema',
+        onclick: () => { d.practicas_asignadas = structuredClone(o.practicas_asignadas || []); d.filas_licencia = structuredClone(o.filas_licencia || {}); cambio(); } }, '↻ Volver a la sugerencia')),
+    apoyo.length ? el('p', { class: 'ayuda-campo' }, `${apoyo.map(a => a.practica).join(', ')}: servicio de apoyo; no ocupa ninguna fila de prácticas (queda XXXXXXXX).`) : null);
+
+  // 3) Así quedará en la licencia
+  const bloques = [];
+  for (const f of ['gen', 'sel', 'abi', 'todas']) {
+    if (!filasVis.has(f)) continue;
+    const cur = d.filas_licencia[f] = d.filas_licencia[f] || {};
+    const campos = f === 'todas' ? ['practica'] : CAMPOS_FILA[f];
+    const ps = f === 'todas' ? [] : grupos[f];
+    const refs = [];
+    for (const p of ps) {
+      const vals = p.tecnicas.map(t => filaCatalogo(CATALOGO, p.practica, t)?.valores).filter(Boolean);
+      const declarados = (p.origen || []).map(x => (x.lista === 'equipos' ? (dd => dd && [dd.energia, dd.ma_maximo].map(limpio).filter(Boolean).join(' / '))(d.equipos?.[x.i])
+        : (dd => dd && [dd.nombre, dd.actividad].map(limpio).filter(Boolean).join(': '))(d.fuentes?.[x.i]))).filter(Boolean);
+      refs.push(el('li', {}, el('b', {}, `${p.practica}: `), `catálogo ${[...new Set(vals)].join(' · ') || 'sin valores todavía'}`,
+        declarados.length ? ` — declarado por el solicitante: ${[...new Set(declarados)].join(' · ')}` : ''));
+    }
+    bloques.push(el('div', { class: 'fila-licencia' },
+      el('h5', {}, f === 'todas' ? 'Práctica(s) de la licencia' : FILAS[f]),
+      el('div', { class: 'grilla-campos' }, ...campos.map(c => {
+        const caja = crearCampo(c, cur, cur._def || {}, { etiqueta: ROTULOS_FILA[c], regla: reglaFila(f, c), multilinea: Math.max(lineasDe(cur[c]), ps.length || 1),
+          aviso: c !== 'practica' ? v => (cur.practica && !v.trim() ? 'Falta el valor máximo de la práctica: escríbalo.' : '') : undefined });
+        caja.dataset.fila = f;
+        return caja;
+      })),
+      !cur.practica && !ps.length ? el('p', { class: 'ayuda-campo' }, 'Sin prácticas: se conserva lo que tiene la plantilla (XXXXXXXX).') : null,
+      refs.length ? el('ul', { class: 'referencias' }, ...refs) : null));
+  }
+  res.push(el('h4', {}, 'Así quedará en la licencia'),
+    el('p', { class: 'ayuda-campo' }, 'Se llena solo con las prácticas de arriba y los valores máximos del catálogo. Puede corregirlo a mano; «↻» vuelve al valor del catálogo.'),
+    ...bloques);
+
+  // 4) Requisitos
+  const req = requisitos(CATALOGO, asignadas);
+  res.push(el('div', { class: 'requisitos' }, el('b', {}, 'Requisitos según el catálogo (verifique que estén en el expediente):'),
+    el('ul', {}, ...Object.entries(REQUISITOS).map(([k, nombre]) => el('li', {}, `${nombre}: `,
+      el('b', { class: `req-${(req[k].valor || 'nada').replace(/\s+/g, '-').toLowerCase()}` }, req[k].valor || '—'),
+      req[k].valor === 'Sin información' ? ' (el catálogo no lo indica o falta elegir la técnica)' : '')))));
+  return res.filter(Boolean);
+}
+
 function dibujarCampos() {
   const d = estado.datos, o = estado.original;
-  const { usados, listas } = camposUsados(estado.tipo);
+  const { usados, listas, filas } = camposUsados(estado.tipo);
   const ubicados = new Set();
   const bloques = [];
   for (const s of SECCIONES) {
@@ -435,6 +606,7 @@ function dibujarCampos() {
       for (const k of usados) if (!ubicados.has(k) && !SECCIONES.some(x => x.campos?.includes(k))) { ubicados.add(k); hijos.push(crearCampo(k, d, o, { etiqueta: etiquetaDe(k) })); }
     }
     const tablas = (s.listas || []).filter(n => listas.has(n)).map(tablaLista);
+    if (s.practicas && filas.size) tablas.push(panelPracticas(filas));
     if (!hijos.length && !tablas.length) continue;
     bloques.push(el('section', { class: 'seccion' }, el('h3', {}, s.titulo),
       hijos.length ? el('div', { class: 'grilla-campos' }, ...hijos) : null, ...tablas));
@@ -442,8 +614,9 @@ function dibujarCampos() {
   $('camposPrincipales').replaceChildren(...bloques);
   $('notaRevisores').textContent = `fechas de emisión, actualización y expiración${usados.has('especialidad') ? '' : ', especialidad'} y firmas. La herramienta no los llena.`;
   estado.visibles = [...ubicados];
+  estado.filasVisibles = filas;
 
-  const otros = Object.keys(d).filter(k => !Array.isArray(d[k]) && !ubicados.has(k) && !OCULTOS.has(k));
+  const otros = Object.keys(d).filter(k => (d[k] === null || typeof d[k] !== 'object') && !ubicados.has(k) && !OCULTOS.has(k));
   $('camposOtros').replaceChildren(...otros.map(k => {
     const caja = crearCampo(k, d, o, { etiqueta: etiquetaDe(k), regla: '-' });
     if (ANCHOS.has(k)) caja.classList.add('ancho');
@@ -462,6 +635,7 @@ function avisosDeCampos() {
     if (t) res.push(`${etiquetaDe(k)}: ${t}`);
   }
   (d.otras_instituciones || []).forEach((f, i) => { const t = REGLAS.ruc.aviso(String(f.ruc ?? '')); if (t) res.push(`Otra institución ${i + 1}: ${t}`); });
+  if (estado.filasVisibles?.size) res.push(...avisosPracticas(estado.filasVisibles).map(a => `Prácticas: ${a}`));
   return res;
 }
 
@@ -484,7 +658,7 @@ async function actualizar() {
   if (estado.tipoDetectado && estado.tipoDetectado !== tipo) avisos.push(`El PDF indica «${estado.datos.tipo_licencia}», pero se eligió otro tipo de licencia.`);
   if (!estado.tipoDetectado) avisos.push('No se pudo reconocer el tipo de licencia en el PDF: elíjalo en la lista.');
   $('tipoAyuda').textContent = estado.tipoDetectado ? `Según el PDF: ${estado.datos.tipo_licencia}` : '';
-  avisos.push(...avisosDeCampos(), ...advertencias(estado.datos).filter(a => !a.startsWith('Cédula con formato dudoso')));
+  avisos.push(...(estado.datos.ajustes || []), ...avisosDeCampos(), ...advertencias(estado.datos).filter(a => !a.startsWith('Cédula con formato dudoso')));
   if (!estado.foto) avisos.push(estado.imagenes.length ? 'No se pudo leer la fotografía.' : 'No se encontró la fotografía: la licencia saldrá sin foto (puede agregarla con «Cambiar foto…»).');
   else if (estado.imagenes.length > 1) avisos.push(`Había ${estado.imagenes.length} imágenes; se eligió «${estado.foto.nombre}». Verifique que sea la correcta.`);
 
@@ -537,6 +711,9 @@ async function generar() {
     for (const k of estado.visibles || []) {
       const r = REGLAS[k];
       if (r?.alSalir && typeof estado.datos[k] === 'string') estado.datos[k] = r.alSalir(estado.datos[k]);
+    }
+    for (const [f, fila] of Object.entries(estado.datos.filas_licencia || {})) {
+      for (const c of Object.keys(fila)) if (typeof fila[c] === 'string') fila[c] = REGLAS[reglaFila(f, c)].alSalir(fila[c]);
     }
     const res = await llenar(libs, { datos: estado.datos, tipo: estado.tipo, mapeo: MAPEO, plantilla: b64aBytes(PLANTILLAS_B64[nombre]), foto: estado.foto });
     descargar(res.archivo, res.nombre);

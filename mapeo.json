@@ -1,5 +1,5 @@
 {
- "_instrucciones": "Mapeo editable. Para cada tipo de licencia: 'hoja_datos' es la hoja donde se escriben los datos (fila 'fila_datos', contando desde 1). Cada elemento de 'columnas' busca la columna cuyo ENCABEZADO (fila 1) contiene el texto indicado (sin importar tildes ni mayúsculas); 'ocurrencia' sirve cuando el mismo encabezado se repite (1 = la primera). 'valor' es el texto a escribir: entre llaves van los campos del PDF, p.ej. {nombres} {apellidos}. Si el valor queda vacío NO se escribe y se conserva lo que tenga la plantilla. Para dejar de llenar una columna, borre su línea. 'numero': true escribe el dato como número si es posible. En 'foto', 'ajuste': 'cubrir' llena todo el rango (recorta lo que sobra sin deformar) y 'contener' muestra la foto completa. 'max_caracteres' fija el largo máximo de un campo (p. ej. la especialidad, que debe caber en una línea de la licencia): si se supera, la página no deja generar hasta corregirlo.",
+ "_instrucciones": "Mapeo editable. Para cada tipo de licencia: 'hoja_datos' es la hoja donde se escriben los datos (fila 'fila_datos', contando desde 1). Cada elemento de 'columnas' busca la columna cuyo ENCABEZADO (fila 1) contiene el texto indicado (sin importar tildes ni mayúsculas); 'ocurrencia' sirve cuando el mismo encabezado se repite (1 = la primera). 'valor' es el texto a escribir: entre llaves van los campos del PDF, p.ej. {nombres} {apellidos}. Si el valor queda vacío NO se escribe y se conserva lo que tenga la plantilla. Para dejar de llenar una columna, borre su línea. 'numero': true escribe el dato como número si es posible. En 'foto', 'ajuste': 'cubrir' llena todo el rango (recorta lo que sobra sin deformar) y 'contener' muestra la foto completa. 'max_caracteres' fija el largo máximo de un campo (p. ej. la especialidad, que debe caber en una línea de la licencia): si se supera, la página no deja generar hasta corregirlo. Prácticas: {gen_practica}, {gen_energia}, {gen_ma} (equipos generadores), {sel_practica}, {sel_radioisotopo}, {sel_actividad} (fuentes selladas), {abi_practica}, {abi_radioisotopo}, {abi_actividad} (fuentes abiertas) y {practicas} (todas, una por línea) salen de las prácticas que el técnico asigna en la página según el catálogo Clasificacion_practicas_categoria_riesgo.xlsx; una fila sin prácticas no se escribe y conserva lo de la plantilla (XXXXXXXX).",
  "nombre_salida": "BORRADOR {apellidos} {nombres}.xlsx",
  "tipos": {
   "1": {
@@ -28,7 +28,7 @@
     {
      "encabezado": "Nombre",
      "ocurrencia": 1,
-     "valor": "{nombres} {apellidos}"
+     "valor": "{apellidos} {nombres}"
     },
     {
      "encabezado": "Profesion",
@@ -38,33 +38,48 @@
     {
      "encabezado": "PRACTICA",
      "ocurrencia": 1,
-     "valor": "{equipo1_practica}"
+     "valor": "{gen_practica}"
     },
     {
      "encabezado": "ENERGIA",
      "ocurrencia": 1,
-     "valor": "{equipo1_energia}"
+     "valor": "{gen_energia}"
     },
     {
      "encabezado": "mA MAXIMO",
      "ocurrencia": 1,
-     "valor": "{equipo1_ma_maximo}",
+     "valor": "{gen_ma}",
      "numero": true
     },
     {
      "encabezado": "PRACTICA",
      "ocurrencia": 2,
-     "valor": "{fuente1_practica}"
+     "valor": "{sel_practica}"
     },
     {
      "encabezado": "RADIOISOTOPO",
      "ocurrencia": 1,
-     "valor": "{fuente1_nombre}"
+     "valor": "{sel_radioisotopo}"
     },
     {
      "encabezado": "ACTIVIDAD MAXIMA",
      "ocurrencia": 1,
-     "valor": "{fuente1_actividad}"
+     "valor": "{sel_actividad}"
+    },
+    {
+     "encabezado": "PRACTICA",
+     "ocurrencia": 3,
+     "valor": "{abi_practica}"
+    },
+    {
+     "encabezado": "RADIOISOTOPO",
+     "ocurrencia": 2,
+     "valor": "{abi_radioisotopo}"
+    },
+    {
+     "encabezado": "ACTIVIDAD MAXIMA",
+     "ocurrencia": 2,
+     "valor": "{abi_actividad}"
     },
     {
      "encabezado": "GENERO",
@@ -130,7 +145,7 @@
     {
      "encabezado": "Nombre",
      "ocurrencia": 1,
-     "valor": "{nombres} {apellidos}"
+     "valor": "{apellidos} {nombres}"
     },
     {
      "encabezado": "Profesion",
@@ -145,7 +160,7 @@
     {
      "encabezado": "PRACTICA",
      "ocurrencia": 1,
-     "valor": "{equipo1_practica}"
+     "valor": "{practicas}"
     },
     {
      "encabezado": "INSTITUCION",
@@ -254,7 +269,7 @@
     {
      "encabezado": "Nombre",
      "ocurrencia": 1,
-     "valor": "{nombres} {apellidos}"
+     "valor": "{apellidos} {nombres}"
     },
     {
      "encabezado": "Profesion",
@@ -264,33 +279,48 @@
     {
      "encabezado": "PRACTICA",
      "ocurrencia": 1,
-     "valor": "{equipo1_practica}"
+     "valor": "{gen_practica}"
     },
     {
      "encabezado": "ENERGIA",
      "ocurrencia": 1,
-     "valor": "{equipo1_energia}"
+     "valor": "{gen_energia}"
     },
     {
      "encabezado": "mA MAXIMO",
      "ocurrencia": 1,
-     "valor": "{equipo1_ma_maximo}",
+     "valor": "{gen_ma}",
      "numero": true
     },
     {
      "encabezado": "PRACTICA",
      "ocurrencia": 2,
-     "valor": "{fuente1_practica}"
+     "valor": "{sel_practica}"
     },
     {
      "encabezado": "RADIOISOTOPO",
      "ocurrencia": 1,
-     "valor": "{fuente1_nombre}"
+     "valor": "{sel_radioisotopo}"
     },
     {
      "encabezado": "ACTIVIDAD MAXIMA",
      "ocurrencia": 1,
-     "valor": "{fuente1_actividad}"
+     "valor": "{sel_actividad}"
+    },
+    {
+     "encabezado": "PRACTICA",
+     "ocurrencia": 3,
+     "valor": "{abi_practica}"
+    },
+    {
+     "encabezado": "RADIOISOTOPO",
+     "ocurrencia": 2,
+     "valor": "{abi_radioisotopo}"
+    },
+    {
+     "encabezado": "ACTIVIDAD MAXIMA",
+     "ocurrencia": 2,
+     "valor": "{abi_actividad}"
     },
     {
      "encabezado": "GENERO",
@@ -356,7 +386,7 @@
     {
      "encabezado": "Nombre",
      "ocurrencia": 1,
-     "valor": "{nombres} {apellidos}"
+     "valor": "{apellidos} {nombres}"
     },
     {
      "encabezado": "Profesion",
@@ -366,38 +396,53 @@
     {
      "encabezado": "PRACTICA",
      "ocurrencia": 1,
-     "valor": "{equipo1_practica}"
-    },
-    {
-     "encabezado": "INSTITUCION DONDE",
-     "ocurrencia": 1,
-     "valor": "{institucion1}"
+     "valor": "{gen_practica}"
     },
     {
      "encabezado": "ENERGIA MAXIMA",
      "ocurrencia": 1,
-     "valor": "{equipo1_energia}"
+     "valor": "{gen_energia}"
     },
     {
      "encabezado": "mA MAXIMO",
      "ocurrencia": 1,
-     "valor": "{equipo1_ma_maximo}",
+     "valor": "{gen_ma}",
      "numero": true
     },
     {
      "encabezado": "PRACTICA",
      "ocurrencia": 2,
-     "valor": "{fuente1_practica}"
+     "valor": "{sel_practica}"
     },
     {
      "encabezado": "RADIOISOTOPO",
      "ocurrencia": 1,
-     "valor": "{fuente1_nombre}"
+     "valor": "{sel_radioisotopo}"
     },
     {
      "encabezado": "ACTIVIDAD MAXIMA",
      "ocurrencia": 1,
-     "valor": "{fuente1_actividad}"
+     "valor": "{sel_actividad}"
+    },
+    {
+     "encabezado": "PRACTICA",
+     "ocurrencia": 3,
+     "valor": "{abi_practica}"
+    },
+    {
+     "encabezado": "RADIOISOTOPO",
+     "ocurrencia": 2,
+     "valor": "{abi_radioisotopo}"
+    },
+    {
+     "encabezado": "ACTIVIDAD MAXIMA",
+     "ocurrencia": 2,
+     "valor": "{abi_actividad}"
+    },
+    {
+     "encabezado": "INSTITUCION DONDE",
+     "ocurrencia": 1,
+     "valor": "{institucion1}"
     },
     {
      "encabezado": "GENERO",
@@ -463,7 +508,7 @@
     {
      "encabezado": "Nombre",
      "ocurrencia": 1,
-     "valor": "{nombres} {apellidos}"
+     "valor": "{apellidos} {nombres}"
     },
     {
      "encabezado": "Profesion",
@@ -478,33 +523,48 @@
     {
      "encabezado": "PRACTICA",
      "ocurrencia": 1,
-     "valor": "{equipo1_practica}"
+     "valor": "{gen_practica}"
     },
     {
      "encabezado": "ENERGIA",
      "ocurrencia": 1,
-     "valor": "{equipo1_energia}"
+     "valor": "{gen_energia}"
     },
     {
      "encabezado": "mA MAXIMO",
      "ocurrencia": 1,
-     "valor": "{equipo1_ma_maximo}",
+     "valor": "{gen_ma}",
      "numero": true
     },
     {
      "encabezado": "PRACTICA",
      "ocurrencia": 2,
-     "valor": "{fuente1_practica}"
+     "valor": "{sel_practica}"
     },
     {
      "encabezado": "RADIOISOTOPO",
      "ocurrencia": 1,
-     "valor": "{fuente1_nombre}"
+     "valor": "{sel_radioisotopo}"
     },
     {
      "encabezado": "ACTIVIDAD MAXIMA",
      "ocurrencia": 1,
-     "valor": "{fuente1_actividad}"
+     "valor": "{sel_actividad}"
+    },
+    {
+     "encabezado": "CAMPO DE APLICACION",
+     "ocurrencia": 1,
+     "valor": "{abi_practica}"
+    },
+    {
+     "encabezado": "RADIOISOTOPO",
+     "ocurrencia": 2,
+     "valor": "{abi_radioisotopo}"
+    },
+    {
+     "encabezado": "ACTIVIDAD MAXIMA",
+     "ocurrencia": 2,
+     "valor": "{abi_actividad}"
     },
     {
      "encabezado": "GENERO",

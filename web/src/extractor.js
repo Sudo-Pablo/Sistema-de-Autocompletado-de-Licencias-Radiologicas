@@ -95,7 +95,7 @@ function _dividir(linea) {
 
 /** Interpreta el texto completo del PDF (igual que extraer_texto() en Python). */
 export function extraerTexto(texto) {
-  const d = { otras_instituciones: [], cursos: [], equipos: [], fuentes: [], estudios: [], requisitos_archivos: [] };
+  const d = { otras_instituciones: [], cursos: [], equipos: [], fuentes: [], estudios: [], requisitos_archivos: [], ajustes: [] };
   const ms = texto.match(/Solicitud No\.\s*(\S+)\s+(\d{4}-\d{2}-\d{2})/);
   if (ms) { d.solicitud_no = ms[1]; d.fecha_solicitud = ms[2]; }
   let seccion = 'tramite', ultimo = null; // ultimo = [objeto destino, clave]
@@ -147,7 +147,35 @@ export function extraerTexto(texto) {
   if ('tipo_identificacion' in d) d.tipo_identificacion = d.tipo_identificacion.replace(/\s*\(\d+\)$/, '');
   if (d.foto_archivo) d.foto_archivo = limpiarNombreArchivo(d.foto_archivo);
   separarTitulos(d);
+  completarNombres(d);
   return d;
+}
+
+/**
+ * A veces en "1. Datos Personales" el solicitante escribe solo parte del nombre (p. ej. Nombres: "Hevelyn"), pero arriba,
+ * en "Nombres y apellidos" del trámite, GOB.EC trae el nombre completo en orden APELLIDOS NOMBRES. Si la cédula es la misma
+ * y las palabras coinciden, se agregan las que faltan (se conservan las ya escritas, con sus tildes y Ñ).
+ * Lo hecho queda en d.ajustes para avisar al técnico.
+ */
+function completarNombres(d) {
+  d.ajustes = d.ajustes || [];
+  const completo = String(d.nombres_y_apellidos || '').trim();
+  if (!completo || /^\{?vac[ií]o\}?$/i.test(completo)) return;
+  if (d.documento_identificacion && d.cedula && String(d.documento_identificacion).trim() !== String(d.cedula).trim()) return;
+  const palabras = t => String(t || '').trim().split(/\s+/).filter(Boolean);
+  const clave = t => norm(t).replace(/[^a-z0-9]/g, '');
+  const todo = palabras(completo), ap = palabras(d.apellidos), no = palabras(d.nombres);
+  const empiezaCon = (lista, inicio) => inicio.every((w, i) => lista[i] !== undefined && clave(lista[i]) === clave(w));
+  for (let j = 1; j < todo.length; j++) {
+    const pre = todo.slice(0, j), post = todo.slice(j);
+    if (!empiezaCon(pre, ap) || !empiezaCon(post, no)) continue;
+    if (pre.length === ap.length && post.length === no.length) return; // ya estaba completo
+    const antes = `${d.apellidos || ''} / ${d.nombres || ''}`.trim();
+    if (pre.length > ap.length) d.apellidos = [...ap, ...pre.slice(ap.length)].join(' ');
+    if (post.length > no.length) d.nombres = [...no, ...post.slice(no.length)].join(' ');
+    d.ajustes.push(`Nombres completados con «Nombres y apellidos» de la solicitud (en Datos Personales decía: ${antes}). Verifíquelos.`);
+    return;
+  }
 }
 
 // Títulos de cuarto nivel (posgrado): van como especialidad, no como profesión.

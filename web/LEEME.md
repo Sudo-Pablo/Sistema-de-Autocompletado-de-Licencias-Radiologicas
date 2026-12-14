@@ -14,9 +14,9 @@ tipo y oficina. **No llena** las fechas de emisión, actualización y expiració
 | 1. Doble clic | `web/distribucion/AutorrellenoLicencias.html` | Copiarlo al computador del técnico (correo, USB, carpeta compartida) y abrirlo con doble clic. Funciona sin internet. |
 | 2. Página web | `docs/index.html` | Publicado con GitHub Pages. El técnico solo abre el enlace; la página trae todo incluido. |
 
-## Cuando cambie una plantilla o `mapeo.json`
+## Cuando cambie una plantilla, `mapeo.json` o el catálogo de prácticas
 
-Las plantillas y el mapeo van **dentro** del HTML. Después de cambiarlos hay que reconstruir:
+Las plantillas, el mapeo y el catálogo (`Clasificacion_practicas_categoria_riesgo.xlsx`, en la raíz del proyecto) van **dentro** del HTML. Después de cambiarlos hay que reconstruir:
 
 ```
 cd web
@@ -26,6 +26,22 @@ npm run build
 
 Esto regenera los dos archivos de la tabla. Luego publique el cambio (ver abajo) y reparta el HTML nuevo a quien use la forma 1.
 La versión (fecha de construcción) aparece al pie de la página.
+
+### Catálogo de prácticas (`Clasificacion_practicas_categoria_riesgo.xlsx`)
+
+La página usa la **primera hoja**. Las columnas se reconocen por su encabezado (pueden cambiar de orden):
+Práctica, Técnica, Categoría, Tipo de fuente, ¿Requiere examen médico?, ¿…psicológico?, ¿…certificado de generadores?,
+¿…certificado de fuentes? y Rango de valores.
+
+- **Tipo de fuente**: si contiene "Generador" va a la fila de equipos generadores; "sellada" a fuentes selladas; "abierta" a fuentes
+  abiertas; "selladas y abiertas" a las dos; "Servicios de apoyo" a ninguna (las prácticas quedan XXXXXXXX). Vacío: lo elige el técnico.
+- **Requisitos**: Sí / No. Una celda vacía se muestra como "Sin información" (no como "No").
+- **Rango de valores**: para generadores, kV y mA en cualquier orden, por ejemplo `90kV 15mA` o `150 kV; 1000 mA`.
+  Para fuentes, un radioisótopo por línea o separado con `;`, con su actividad después de dos puntos, por ejemplo
+  `Ir-192: 3,7 TBq (100 Ci); Co-60: 1,1 TBq (30 Ci)`. `NA` o vacío: el técnico escribe el valor.
+  Si una práctica tiene varias técnicas, la licencia usa el **mayor** kV y el **mayor** mA de las técnicas elegidas.
+
+Tras editar el catálogo ejecute `npm run build`: la consola dice cuántas técnicas leyó y cuántas tienen valores.
 
 > Edite las plantillas con Excel, nunca con openpyxl: openpyxl borra los logos del encabezado y del pie de página.
 
