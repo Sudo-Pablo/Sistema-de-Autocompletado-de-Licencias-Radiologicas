@@ -33,9 +33,18 @@ if (fs.existsSync(ARCHIVO_CATALOGO)) {
   console.warn('Atención: no se encontró Clasificacion_practicas_categoria_riesgo.xlsx: la página no tendrá catálogo de prácticas.');
 }
 
+// Lector de imágenes (OCR): núcleo de Tesseract con WebAssembly incluido + modelo de español (comprimido)
+const NUCLEO_OCR = path.join(WEB, 'node_modules', 'tesseract.js-core', process.env.NUCLEO_OCR || 'tesseract-core-simd-lstm.wasm.js');
+const IDIOMA_OCR = path.join(WEB, 'node_modules', '@tesseract.js-data', 'spa', '4.0.0_best_int', 'spa.traineddata.gz');
+
 const recursos = {
   name: 'recursos',
   setup(b) {
+    b.onResolve({ filter: /^recursos:ocr$/ }, a => ({ path: a.path, namespace: 'recursos-ocr' }));
+    b.onLoad({ filter: /.*/, namespace: 'recursos-ocr' }, () => ({
+      contents: `export const nucleo = ${JSON.stringify(fs.readFileSync(NUCLEO_OCR, 'utf8'))};\nexport const idiomaGz = ${JSON.stringify(fs.readFileSync(IDIOMA_OCR).toString('base64'))};`,
+      loader: 'js',
+    }));
     b.onResolve({ filter: /^recursos:datos$/ }, a => ({ path: a.path, namespace: 'recursos' }));
     b.onLoad({ filter: /.*/, namespace: 'recursos' }, () => ({
       contents: `export const plantillas = ${JSON.stringify(plantillas)};\nexport const mapeo = ${JSON.stringify(mapeo)};\nexport const catalogo = ${JSON.stringify(catalogo)};`,

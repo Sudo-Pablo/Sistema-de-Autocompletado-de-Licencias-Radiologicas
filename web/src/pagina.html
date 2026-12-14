@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Sin conexión a internet: la página no puede enviar ni descargar nada; todo se procesa en este equipo. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:; worker-src blob:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:; worker-src blob:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Autorrelleno de Licencias Ocupacionales</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b5d4b'/%3E%3Cpath d='M9 7h10l5 5v13H9z' fill='%23fff'/%3E%3Cpath d='M12 17h9M12 21h9M12 13h5' stroke='%230b5d4b' stroke-width='2'/%3E%3C/svg%3E">
@@ -81,6 +81,16 @@
     <p class="ayuda">Estos datos van a la licencia. Puede corregirlos antes de generar el Excel; el botón amarillo
       <span class="restablecer muestra" aria-hidden="true">↻</span> devuelve un campo al valor leído de la solicitud.</p>
     <div id="camposPrincipales"></div>
+    <section class="seccion documentos" id="documentos">
+      <h3>Documentos del expediente</h3>
+      <p class="ayuda-campo" id="fechaTramite"></p>
+      <p class="estado" id="estadoDocs" role="status" aria-live="polite"></p>
+      <div id="listaControl"></div>
+      <details class="otros" id="detalleDocs" open>
+        <summary>Documentos encontrados (<span id="numDocs">0</span>)</summary>
+        <div id="tablaDocs"></div>
+      </details>
+    </section>
     <details class="otros">
       <summary>Otros datos leídos del PDF</summary>
       <div id="camposOtros" class="grilla-campos"></div>

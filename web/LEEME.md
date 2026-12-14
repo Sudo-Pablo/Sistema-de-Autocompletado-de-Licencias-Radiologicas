@@ -45,6 +45,27 @@ Tras editar el catálogo ejecute `npm run build`: la consola dice cuántas técn
 
 > Edite las plantillas con Excel, nunca con openpyxl: openpyxl borra los logos del encabezado y del pie de página.
 
+### Documentos del expediente (certificados)
+
+Además de la solicitud y la foto, la página lee los demás archivos que se cargan (PDF, imágenes y lo que venga dentro de
+archivos `.zip`, también sin numerar o en subcarpetas). Todo se procesa en el navegador; nada sale del equipo.
+
+- Texto: se toma del PDF. Si una página casi no tiene texto (escaneo o certificado hecho como imagen), se lee con OCR
+  (Tesseract, español, incluido en la página: por eso el archivo pesa unos 10 MB). Se leen hasta 8 páginas por documento
+  y hasta 3 con OCR.
+- Tipo: se reconoce por el contenido (y, con menos peso, por el nombre del archivo). El técnico puede corregirlo.
+- Fecha de emisión: la más reciente que no pase de la fecha del trámite (la de la solicitud, arriba a la derecha).
+  El técnico puede corregirla.
+- Vigencia (decisión de la Dirección): médico 3 meses; psicológico, generadores y fuentes 1 año, contados desde la emisión
+  y comparados con la fecha del trámite. Qué certificados se exigen sale de las columnas de requisitos del catálogo.
+- Capacitación: solo hace falta si el título de tercer nivel no cubre la práctica; por ahora lo decide el técnico.
+- Todo son avisos en naranja: nunca impiden generar la licencia.
+- Si Windows no puede abrir un archivo porque la ruta pasa de 260 caracteres, la página lo indica: mueva la carpeta
+  a una ubicación más corta.
+
+Los cursos del Ministerio indican el período del curso; la fecha del certificado está en una franja con imagen que el OCR
+no siempre lee. En ese caso se toma el último día del curso (unos días antes de la emisión real).
+
 ## Publicar en GitHub Pages con GitHub Desktop
 
 1. GitHub Desktop → *File → Add local repository…* → elegir la carpeta `autorrelleno_licencias`.

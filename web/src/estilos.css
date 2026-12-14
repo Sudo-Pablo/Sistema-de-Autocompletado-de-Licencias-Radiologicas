@@ -154,3 +154,22 @@ textarea { resize: vertical; line-height: 1.35; }
 .req-no { color: #4a5663; }
 .req-sin-información { color: var(--naranja); }
 @media (max-width: 760px) { .practicas table { min-width: 640px; } .practicas { overflow-x: auto; } }
+
+/* Documentos del expediente */
+.documentos { margin-top: 1.4rem; }
+.tabla-docs { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: .4rem; }
+.tabla-docs th { text-align: left; color: #2b3846; font-weight: 600; padding: .25rem .35rem; font-size: .78rem; border-bottom: 1px solid var(--borde); }
+.tabla-docs td { padding: .3rem .35rem; vertical-align: top; border-bottom: 1px solid #e1e6eb; }
+.tabla-docs.editable td:nth-child(2) { width: 24%; }
+.tabla-docs.editable td:nth-child(3) { width: 15%; }
+.tabla-docs .archivo { word-break: break-word; }
+.tabla-docs select, .tabla-docs input[type=text] { font-size: .82rem; padding: .3rem .35rem; }
+.tabla-docs .restablecer { width: 1.5rem; height: 1.5rem; font-size: .85rem; }
+.estado-doc { font-weight: 600; }
+.estado-doc.ok { color: #0b5d4b; }
+.estado-doc.mal { color: #b42318; }
+.estado-doc.duda { color: var(--naranja); }
+.estado-doc.neutro { color: var(--suave); font-weight: 400; }
+.texto-doc summary { cursor: pointer; color: var(--primario); font-size: .75rem; }
+.texto-doc pre { white-space: pre-wrap; font-size: .72rem; max-height: 16rem; overflow: auto; background: #f6f8fa; border: 1px solid #e1e6eb; padding: .4rem; border-radius: 4px; }
+@media (max-width: 760px) { #listaControl, #tablaDocs { overflow-x: auto; } .tabla-docs { min-width: 640px; } }

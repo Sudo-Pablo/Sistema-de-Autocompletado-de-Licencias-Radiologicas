@@ -92,6 +92,42 @@ export function conTildes(texto) {
   return String(texto || '').toUpperCase().replace(/[\p{L}]+/gu, tildePalabra);
 }
 
+// ----------------------------------------------------------------------------- título según el género
+// Palabras en -OR que no cambian (adjetivos comparativos: "TÉCNICO SUPERIOR", no "SUPERIORA")
+const OR_INVARIABLES = new Set(['SUPERIOR', 'INFERIOR', 'MAYOR', 'MENOR', 'INTERIOR', 'EXTERIOR', 'ANTERIOR', 'POSTERIOR', 'MEJOR', 'PEOR']);
+// El título se ajusta hasta la primera preposición: "LICENCIADO EN RADIOLOGÍA", "MÉDICO CIRUJANO", "INGENIERO EN ELECTRÓNICA"
+const CORTE_TITULO = /^(EN|DE|DEL|CON|PARA|POR|MENCI[OÓ]N|Y|E)$/;
+function palabraSegunGenero(p, fem) {
+  const doble = p.match(/^(\p{L}+?)(O|OR)?\s*(?:\/|\()\s*(A|ORA)\)?$/u); // TECNÓLOGO/A, LICENCIADO(A), DOCTOR/A
+  if (doble) {
+    const base = doble[1] + (doble[2] || '');
+    return fem ? (base.endsWith('O') ? base.slice(0, -1) + 'A' : base + 'A') : base;
+  }
+  if (!fem) return p;
+  if (/^\p{L}{3,}O$/u.test(p)) return p.slice(0, -1) + 'A';                    // LICENCIADO → LICENCIADA, MÉDICO → MÉDICA
+  if (/^\p{L}{3,}OR$/u.test(p) && !OR_INVARIABLES.has(p)) return p + 'A';        // DOCTOR → DOCTORA, PROFESOR → PROFESORA
+  return p;                                                                       // MAGÍSTER, OBSTETRIZ, CIVIL, GENERAL…
+}
+/**
+ * Título profesional con la forma que corresponde al género ("LICENCIADO" → "LICENCIADA" si es Femenino).
+ * Solo cambia las palabras antes de la primera preposición; las formas dobles ("TECNÓLOGO/A") se resuelven en ambos géneros.
+ * Sin género conocido, el título queda como está.
+ */
+export function tituloSegunGenero(titulo, genero) {
+  const g = clave(genero || '');
+  const fem = /^(f|femenino|mujer)$/.test(g), masc = /^(m|masculino|hombre|varon)$/.test(g);
+  if (!titulo || (!fem && !masc)) return titulo || '';
+  const partes = String(titulo).replace(/\s*\/\s*(A|ORA)\b/g, '/$1').split(/(\s+)/);
+  let cortar = false;
+  return partes.map(p => {
+    if (cortar || /^\s+$/.test(p) || !p) return p;
+    if (CORTE_TITULO.test(p)) { cortar = true; return p; }
+    const [, palabra, signo] = p.match(/^(.*?)([,;:.]?)$/); // "MÉDICO," también corta
+    if (signo) cortar = true;
+    return palabraSegunGenero(palabra, fem) + signo;
+  }).join('');
+}
+
 // ----------------------------------------------------------------------------- validaciones
 /** Cédula ecuatoriana: 10 dígitos, provincia 01-24 o 30 y dígito verificador (módulo 10). */
 export function avisoCedula(v) {
@@ -183,6 +219,7 @@ export const REGLAS = {
     ayuda: 'Un número solo se completa con «kV».' },
   lic_ma: { alSalir: lineas(l => l.trim().replace(/\s*m\s*a(mp)?\.?$/i, '')), ayuda: 'Solo el número (la licencia ya dice «mA»).' },
   lic_texto: { alSalir: lineas(l => l.trim()) },
+  fecha_doc: { filtro: mascaraFecha, teclado: 'numeric', marcador: 'dd/mm/aaaa', max: 10 },
 };
 /** Aplica un arreglo a cada línea y quita las líneas vacías del final. */
 function lineas(fn) { return v => v.split('\n').map(fn).join('\n').replace(/\n+$/, ''); }

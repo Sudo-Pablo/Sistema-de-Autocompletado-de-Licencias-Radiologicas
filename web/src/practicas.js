@@ -108,11 +108,14 @@ export function valoresFuente(texto) {
   }
   return { radioisotopo: iso.join('\n'), actividad: act.join('\n') };
 }
+// para comparar energías con distinta unidad (150 kV < 18 MV)
+const FACTOR = { kev: 1e-3, kv: 1, kvp: 1, mv: 1e3, mev: 1e3 };
+const magnitud = t => numero(t) * (FACTOR[(String(t).match(/[a-z]+\s*$/i)?.[0] || '').trim().toLowerCase()] ?? 1);
 /** De varios textos con número, el mayor (los máximos de la práctica). */
 function mayor(textos) {
   const v = textos.filter(t => t && !Number.isNaN(numero(t)));
   if (!v.length) return '';
-  return v.reduce((a, b) => (numero(b) > numero(a) ? b : a));
+  return v.reduce((a, b) => (magnitud(b) > magnitud(a) ? b : a));
 }
 const unicos = lista => [...new Set(lista.filter(Boolean))];
 
@@ -256,7 +259,10 @@ export function agrupar(cat, asignadas) {
   }
   for (const f of Object.keys(g)) {
     for (const p of g[f]) {
-      const filas = p.tecnicas.map(t => filaCatalogo(cat, p.practica, t)).filter(Boolean);
+      // valores de la PRÁCTICA (sin importar la técnica elegida): sus técnicas que van en esta fila; si ninguna, todas
+      const todas = tecnicasDe(cat, p.practica);
+      const deFila = todas.filter(r => destinosDe(r.destino).includes(f));
+      const filas = deFila.length ? deFila : todas;
       if (f === 'gen') {
         const v = filas.map(r => valoresGenerador(r.valores));
         p.referencia = { energia: mayor(v.map(x => x.energia)), ma: mayor(v.map(x => x.ma)) };
@@ -289,19 +295,27 @@ export function valoresPorDefecto(grupos) {
   return res;
 }
 
-/** Requisitos según el catálogo: {clave: {valor: 'Sí'|'No'|'Sin información', por: [técnicas]}}. */
+/**
+ * Requisitos según el catálogo: {clave: {valor: 'Sí'|'No'|'Sin información'|'', por: [técnicas]}}.
+ * Sin técnica elegida se usa la práctica: si todas sus técnicas dicen lo mismo, ese valor; si no, 'Sin información'.
+ */
 export function requisitos(cat, asignadas) {
-  const filas = [];
+  const grupos = [];
   for (const a of asignadas || []) {
     if (!a.practica) continue;
-    if (a.tecnica) { const r = filaCatalogo(cat, a.practica, a.tecnica); if (r) filas.push(r); } else filas.push(...tecnicasDe(cat, a.practica).map(r => ({ ...r, _sinTecnica: true })));
+    const r = a.tecnica && filaCatalogo(cat, a.practica, a.tecnica);
+    grupos.push(r ? { nombre: `${a.practica} – ${a.tecnica}`, filas: [r] } : { nombre: a.practica, filas: tecnicasDe(cat, a.practica) });
   }
   const res = {};
   for (const k of Object.keys(REQUISITOS)) {
-    const si = filas.filter(r => r.req[k] === 'Sí' && !r._sinTecnica);
-    const sinDato = filas.filter(r => !r.req[k] || r._sinTecnica);
-    res[k] = si.length ? { valor: 'Sí', por: unicos(si.map(r => `${r.practica} – ${r.tecnica}`)) }
-      : sinDato.length ? { valor: 'Sin información', por: [] } : filas.length ? { valor: 'No', por: [] } : { valor: '', por: [] };
+    const valores = grupos.map(g => {
+      const vs = unicos(g.filas.map(r => r.req[k] || '?'));
+      return { nombre: g.nombre, v: vs.length === 1 && vs[0] !== '?' ? vs[0] : 'Sin información' };
+    });
+    const si = valores.filter(x => x.v === 'Sí');
+    res[k] = si.length ? { valor: 'Sí', por: si.map(x => x.nombre) }
+      : valores.some(x => x.v === 'Sin información') ? { valor: 'Sin información', por: [] }
+        : valores.length ? { valor: 'No', por: [] } : { valor: '', por: [] };
   }
   return res;
 }

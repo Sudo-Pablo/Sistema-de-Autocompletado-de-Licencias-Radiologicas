@@ -51,8 +51,11 @@ const generados = [];
 for (const dir of fs.readdirSync(carpeta).sort()) {
   const d = path.join(carpeta, dir);
   const archivos = fs.readdirSync(d);
-  const pdf = archivos.find(f => f.toLowerCase().endsWith('.pdf'));
-  const img = archivos.find(f => /\.(jpe?g|png)$/i.test(f));
+  // la solicitud (017Y-…) y la foto; las carpetas traen además certificados en PDF o en imagen
+  const pdfs = archivos.filter(f => f.toLowerCase().endsWith('.pdf'));
+  const pdf = pdfs.find(f => /017y-/i.test(f)) || pdfs[0];
+  const imgs = archivos.filter(f => /\.(jpe?g|png)$/i.test(f));
+  const img = imgs.find(f => /foto/i.test(f)) || imgs[0];
   const exp = dir.slice(0, 11);
   const datos = await extraer(pdfjsLib, new Uint8Array(fs.readFileSync(path.join(d, pdf))));
   // prácticas: lo que sugiere el catálogo (en la página el técnico lo confirma o cambia)
@@ -76,7 +79,7 @@ for (const dir of fs.readdirSync(carpeta).sort()) {
       else if (process.env.DETALLE) console.log(`DIFERENCIA ${exp} tipo ${tipo} ${oficina}\n  py: ${JSON.stringify(py.escrituras)}\n  js: ${JSON.stringify(js)}`);
       // Se generan archivos: cada expediente con su tipo detectado (OTQ) y el primer expediente con las 15 combinaciones
       const generar = (tipo === tipoDetectado && oficina === 'OTQ') || dir === fs.readdirSync(carpeta).sort()[0];
-      if (!generar) continue;
+      if (!generar || !img) continue;
       const bufFoto = fs.readFileSync(path.join(d, img));
       const foto = { datos: new Uint8Array(bufFoto), ...medidas(bufFoto) };
       const r = await llenar(libs, { datos, tipo, mapeo, plantilla, foto });

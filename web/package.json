@@ -9,9 +9,12 @@
     "prueba-excel": "node pruebas/prueba_llenado.js"
   },
   "dependencies": {
+    "@tesseract.js-data/spa": "1.0.0",
     "exceljs": "4.4.0",
     "jszip": "3.10.2",
-    "pdfjs-dist": "6.5.438"
+    "pako": "1.0.11",
+    "pdfjs-dist": "6.5.438",
+    "tesseract.js": "7.0.0"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
