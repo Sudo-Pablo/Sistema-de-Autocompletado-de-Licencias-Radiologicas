@@ -591,14 +591,16 @@ function contenidoPracticas(filasVis, cambio) {
   const limpio = v => String(v ?? '').trim();
   const asignadoA = (lista, i) => asignadas.filter(a => a.origen?.some(x => x.lista === lista && x.i === i))
     .map(a => `${a.practica}${a.tecnica ? ` – ${a.tecnica}` : ''} → ${nombreDestino(a.destino)}`);
+  // licencias que no imprimen valores (p. ej. Especialista: solo el nombre de la práctica): no se muestran ni se piden
+  const conValores = ['gen', 'sel', 'abi'].some(f => filasVis.has(f));
   res.push(el('h4', {}, 'Lo que declaró el solicitante'),
     el('p', { class: 'ayuda-campo' }, 'Texto libre de GOB.EC: solo sirve de referencia. Lo que va en la licencia se decide abajo.'),
     decl.length ? el('table', { class: 'declarado' },
-      el('thead', {}, el('tr', {}, ...['Declarado como', 'Práctica / técnica / nombre', 'Valores', 'Sugerencia del sistema'].map(t => el('th', {}, t)))),
+      el('thead', {}, el('tr', {}, ...['Declarado como', 'Práctica / técnica / nombre', ...(conValores ? ['Valores'] : []), 'Sugerencia del sistema'].map(t => el('th', {}, t)))),
       el('tbody', {}, ...decl.map(x => {
         const sug = asignadoA(x.lista, x.i);
         return el('tr', {}, el('td', {}, `${x.como} ${x.i + 1}`), el('td', {}, x.texto.filter(t => !esVacio(t)).map(limpio).join(' · ') || '—'),
-          el('td', {}, x.valores.filter(t => !esVacio(t)).map(limpio).join(' / ') || '—'),
+          conValores ? el('td', {}, x.valores.filter(t => !esVacio(t)).map(limpio).join(' / ') || '—') : null,
           el('td', { class: sug.length ? '' : 'sin-sugerencia' }, sug.length ? sug.join('; ') : 'Sin coincidencia en el catálogo'));
       }))) : el('p', { class: 'vacia' }, 'La solicitud no declara equipos ni fuentes.'));
 
@@ -668,7 +670,9 @@ function contenidoPracticas(filasVis, cambio) {
     ' ', el('button', { type: 'button', class: 'enlace', onclick: () => { asignadas.splice(asignadas.indexOf(a), 1); cambio(); } }, 'Quitar')));
   res.push(el('h4', {}, 'Así quedará en la licencia'),
     el('p', { class: 'nota-campo' }, el('b', {}, 'Nota: '), 'el sistema sugiere las prácticas según lo declarado. Verifique qué solicita realmente el usuario y elija en los menús la práctica y la técnica del catálogo oficial.'),
-    el('p', { class: 'ayuda-campo' }, 'Radiodiagnóstico y radiología intervencionista van sin técnica; las demás prácticas llevan debajo su técnica entre paréntesis. Con varias prácticas en una fila, kV y mA llevan el mayor valor. Los valores máximos salen del catálogo; puede corregirlos y «↻» vuelve al valor del catálogo.'),
+    el('p', { class: 'ayuda-campo' }, conValores
+      ? 'Radiodiagnóstico y radiología intervencionista van sin técnica; las demás prácticas llevan debajo su técnica entre paréntesis. Con varias prácticas en una fila, kV y mA llevan el mayor valor. Los valores máximos salen del catálogo; puede corregirlos y «↻» vuelve al valor del catálogo.'
+      : 'Esta licencia lleva solo el nombre de la práctica (sin técnica ni valores de energía, corriente o actividad).'),
     ...bloques,
     otras.length ? el('ul', { class: 'referencias' }, ...otras) : null,
     el('div', { class: 'botones-practicas' },
@@ -1171,7 +1175,9 @@ async function actualizar() {
   if (fir && !fir.responsable.trim()) avisos.push('Paso 1: no indicó el responsable de la oficina técnica; se conserva el de la plantilla.');
   $('tipoAyuda').replaceChildren(...(sug ? [el('b', {}, `Sugerido: ${NOMBRES_TIPO[sug.tipo]}`), ` — ${sug.razones.join('; ')}.`,
     estado.datos.tipo_licencia ? ` En GOB.EC eligió: «${estado.datos.tipo_licencia}».` : ''] : []));
-  avisos.push(...(estado.datos.ajustes || []), ...avisosDeCampos(), ...advertencias(estado.datos).filter(a => !a.startsWith('Cédula con formato dudoso') && !a.startsWith('RUC/Cédula de facturación') && a !== 'Campo vacío: Título obtenido'));
+  const llevaValores = estado.filasVisibles?.has('gen'); // Especialista: la licencia no imprime kV ni mA
+  avisos.push(...(estado.datos.ajustes || []), ...avisosDeCampos(), ...advertencias(estado.datos).filter(a => !a.startsWith('Cédula con formato dudoso') && !a.startsWith('RUC/Cédula de facturación') && a !== 'Campo vacío: Título obtenido'
+    && !(a.startsWith('Equipo sin energía') && !llevaValores)));
   if (estado.docsListo) avisos.push(...avisosDocumentos(listaActual(), estado.datos).map(a => `Documentos: ${a}`));
   else if (estado.documentos) avisos.push('Documentos: todavía se están leyendo los certificados (ver «Documentos del expediente»).');
   if (!estado.foto) avisos.push(estado.imagenes.length ? 'No se pudo leer la fotografía.' : 'No se encontró la fotografía: la licencia saldrá sin foto (puede agregarla con «Cambiar foto…»).');
