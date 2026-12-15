@@ -34,7 +34,8 @@ function medidas(buf) { // ancho/alto de JPEG o PNG
 }
 const fechaTxt = v => (v instanceof Date ? v.toISOString().slice(0, 10) : v);
 
-const INTENCIONALES = /^(nombre|profesion|especialidad|practica|potencial|energia|ma maximo|radioisotopo|actividad maxima|campo de aplicacion)/;
+// institución donde laboran (Mantenimiento): ahora todas las instituciones, una por línea
+const INTENCIONALES = /^(nombre|institucion|renovacion|profesion|especialidad|practica|potencial|energia|ma maximo|radioisotopo|actividad maxima|campo de aplicacion)/;
 const cacheEnc = new Map();
 async function encabezados(nomPl, mt) {
   if (!cacheEnc.has(nomPl)) {

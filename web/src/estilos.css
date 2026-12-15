@@ -182,3 +182,32 @@ textarea { resize: vertical; line-height: 1.35; }
 .aclaraciones details { margin-top: .4rem; }
 .aclaraciones summary { cursor: pointer; }
 .practicas select:disabled { background: #eee; color: #888; cursor: not-allowed; }
+
+/* paso 1: firmantes */
+.firmantes { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: .8rem 1.4rem; margin-top: .9rem; }
+.firmante label { display: block; font-weight: 600; font-size: .88rem; margin-bottom: .25rem; }
+.firmante-fila { display: flex; gap: .5rem; }
+.firmante-fila input { padding: .45rem .55rem; border: 1px solid var(--borde); border-radius: 6px; font: inherit; }
+.firmante-fila input:first-child { flex: 1; text-transform: uppercase; }
+.firmante-fila .iniciales { width: 6.5rem; text-transform: uppercase; text-align: center; letter-spacing: .05em; }
+.firmantes-siglas { grid-column: 1 / -1; margin: 0; }
+
+.empleador { font-size: .8rem; margin-top: .25rem; }
+.empleador.no-declarada { color: var(--naranja); }
+
+/* panel flotante de avisos */
+.panel-avisos { position: fixed; top: 1rem; right: 1rem; width: min(430px, calc(100vw - 2rem)); max-height: min(65vh, 640px);
+  display: flex; flex-direction: column; z-index: 50; background: #fff; border-radius: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, .22); }
+.panel-avisos.oculto { display: none; }
+.panel-cabecera { display: flex; justify-content: space-between; align-items: center; gap: .6rem; width: 100%; padding: .55rem .85rem;
+  border: 0; border-radius: 10px 10px 0 0; background: #8a5a00; color: #fff; font: inherit; font-weight: 600; font-size: .9rem; cursor: pointer; text-align: left; }
+.panel-avisos.con-errores .panel-cabecera { background: #b91c1c; }
+.panel-cabecera .flecha { transition: transform .15s; }
+.panel-avisos.minimizado .panel-cabecera { border-radius: 10px; }
+.panel-avisos.minimizado .flecha { transform: rotate(180deg); }
+.panel-avisos.minimizado .panel-cuerpo { display: none; }
+.panel-cuerpo { overflow: auto; padding: .5rem; }
+.panel-cuerpo .avisos, .panel-cuerpo .bloqueos { margin: 0 0 .5rem; }
+.panel-cuerpo .avisos:last-child, .panel-cuerpo .bloqueos:last-child { margin-bottom: 0; }
+@media (max-width: 700px) { .panel-avisos { top: auto; bottom: .5rem; right: .5rem; max-height: 45vh; } }
+@media print { .panel-avisos { display: none !important; } }

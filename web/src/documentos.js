@@ -230,3 +230,75 @@ export function titulosDatoSeguro(texto) {
     .filter(x => x && !/^(campo valor|exportar|c[eé]dula\s*:)/i.test(x)).join('\n').trim();
   return /t[ií]tulo|tercer|cuarto|nivel/i.test(cuerpo) && !/^no hay registros/i.test(cuerpo) ? cuerpo : '';
 }
+
+// ----------------------------------------------------------------------------- lugares de trabajo
+/** Empleador que nombra un certificado laboral («… labora en METRORED., desde …», «trabaja para X en calidad de …»). */
+export function empleadorDeLaboral(texto) {
+  const t = String(texto || '').replace(/\s+/g, ' ');
+  const m = t.match(/\b(?:labora|trabaja|presta(?:\s+sus)?\s+servicios(?:\s+profesionales)?)\s+(?:en|para)\s+(?:la\s+|el\s+)?(?:empresa\s+|instituci[oó]n\s+|compa[nñ][ií]a\s+)?(.{3,90}?)(?=\s*[,;]?\s+(?:desde|en calidad|como|ocupando|con el cargo|hasta|bajo|mediante|cumpliendo)\b|\s*,|\s*$)/i);
+  const limpiar = x => String(x || '').replace(/[\s.,;:]+$/, '').trim();
+  const nombre = limpiar(m?.[1]);
+  if (nombre && /[a-záéíóúñ]{3}/i.test(nombre) && !/^(la|el|esta|nuestra|nuestro|esta|dicha)\b/i.test(nombre)) return nombre;
+  // «Por medio del presente, INGENIAMED INGENIERÍA CLÍNICA, empresa dedicada a …, certifica que …»
+  const e = t.match(/por medio de(?:l| la) presente,?\s+([^,]{3,90}?),\s+(?:empresa|instituci[oó]n|compa[nñ][ií]a|entidad)\b/i);
+  return limpiar(e?.[1]);
+}
+const GENERICAS = new Set(['hospital', 'clinica', 'centro', 'empresa', 'compania', 'ltda', 'general', 'especialidades', 'medico', 'medica',
+  'medicos', 'servicios', 'ecuador', 'sociedad', 'anonima', 'institucion', 'instituto', 'unidad', 'grupo', 'corporacion', 'diagnostico']);
+const palabrasClave = x => new Set(norm(String(x || '')).split(/[^a-z0-9ñ]+/).filter(w => w.length >= 4 && !GENERICAS.has(w)));
+/** ¿El empleador leído coincide con alguna institución declarada? (comparte al menos una palabra distintiva) */
+export function institucionDeclarada(empleador, declaradas) {
+  const p = palabrasClave(empleador);
+  if (!p.size) return true; // nada distintivo que comparar: no se avisa
+  return declaradas.some(d => [...palabrasClave(d)].some(w => p.has(w)));
+}
+
+// ----------------------------------------------------------------------------- título de tercer nivel (profesión)
+// Palabras frecuentes en los títulos: sirven para unir las que el PDF del Dato Seguro corta al final de línea
+// («NEUROCIRUGI A» -> «NEUROCIRUGIA»). Se suman las palabras de los documentos y de la solicitud.
+const PALABRAS_TITULO = `medico medica cirujano cirujana doctor doctora medicina cirugia odontologo odontologa odontologia ingeniero ingeniera
+licenciado licenciada licenciatura tecnologo tecnologa tecnologia superior imagenologia radiologia traumatologia ortopedia neurocirugia
+endodoncia periodoncia implantodoncia ortodoncia rehabilitacion oral especialista especializacion magister master universitario
+universitaria electronica automatizacion electrica electromecanica biomedica biomedico quimica quimico quimicos fisica fisico
+enfermeria enfermero enfermera bioquimico bioquimica farmaceutico farmaceutica veterinario veterinaria zootecnista civil industrial
+mecanica mecanico mecatronica sistemas ambiental geologia geologo petroleos minas tecnico tecnica prevencion riesgos laborales
+seguridad salud ocupacional imagenes diagnostico radioterapia oncologia cardiologia hemodinamia intervencionismo gastroenterologia
+anestesiologia urologia neumologia pediatria ginecologia obstetricia nuclear fisioterapia laboratorio clinico clinica`.split(/\s+/);
+function unirCortadas(titulo, vocabulario) {
+  const p = String(titulo || '').split(/\s+/).filter(Boolean);
+  const res = [];
+  for (const w of p) {
+    const prev = res[res.length - 1];
+    const junto = prev ? norm(prev + w).replace(/[^a-zñ]/g, '') : '';
+    const sueltas = prev && vocabulario.has(norm(prev).replace(/[^a-zñ]/g, '')) && vocabulario.has(norm(w).replace(/[^a-zñ]/g, ''));
+    // «INGENIERO/A» ya es una palabra completa
+    if (prev && !prev.includes('/') && !sueltas && vocabulario.has(junto)) res[res.length - 1] = prev + w;
+    else res.push(w);
+  }
+  return res.join(' ');
+}
+
+/**
+ * Título de tercer nivel (profesión) según los documentos: 1) certificado de registro de título de la SENESCYT
+ * («Título(s) de tercer nivel de grado … Título MEDICA CIRUJANA Tipo»), 2) tabla del «Dato Seguro» (leída por posición).
+ * Devuelve {titulo, fuente} o null.
+ */
+export function tituloTercerNivel(documentos, textoSolicitud = '') {
+  const vocab = new Set(PALABRAS_TITULO);
+  for (const d of documentos || []) for (const w of norm(d.texto || '').split(/[^a-zñ]+/)) if (w.length >= 4) vocab.add(w);
+  for (const w of norm(textoSolicitud).split(/[^a-zñ]+/)) if (w.length >= 4) vocab.add(w);
+  for (const d of documentos || []) {
+    const t = String(d.texto || '').replace(/\s+/g, ' ');
+    const sec = t.match(/T[ií]tulo\(s\) de tercer nivel[\s\S]*?(?=T[ií]tulo\(s\) de cuarto nivel|$)/i)?.[0];
+    if (!sec) continue;
+    for (const m of sec.matchAll(/Instituci[oó]n que reconoce\s*(.*?)\s*T[ií]tulo\s+(.*?)\s+Tipo\b/gi)) {
+      const titulo = `${m[1]} ${m[2]}`.replace(/\s+/g, ' ').trim();
+      if (/[A-ZÁÉÍÓÚÑ]{3}/.test(titulo)) return { titulo, fuente: d.nombre };
+    }
+  }
+  for (const d of documentos || []) {
+    const t = d.titulosTabla?.tercer?.[0];
+    if (t) return { titulo: unirCortadas(t, vocab), fuente: d.nombre };
+  }
+  return null;
+}

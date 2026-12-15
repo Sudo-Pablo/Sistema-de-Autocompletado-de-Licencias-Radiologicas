@@ -35,6 +35,12 @@ export function variables(datos, mapeoTipo) {
   }
   const inst = [datos.inst_razon_social || '', ...(datos.otras_instituciones || []).map(o => o.razon_social || '')];
   inst.filter(Boolean).forEach((nom, i) => { v[`institucion${i + 1}`] = nom; });
+  // todas las instituciones, una por línea (plantillas con una sola celda para los lugares de trabajo, p. ej. Mantenimiento)
+  v.instituciones = inst.map(x => String(x).trim()).filter(Boolean).join('\n') || 'XXXXXXXX';
+  // ningún lugar de trabajo en blanco: las columnas sobrantes llevan XXXXXXXX (decisión 2026-12-15)
+  for (let i = 1; i <= 20; i++) if (!v[`institucion${i}`]) v[`institucion${i}`] = 'XXXXXXXX';
+  // sin título de cuarto nivel la especialidad lleva XXXXXXXX (como en las licencias emitidas), en todos los tipos
+  if (!v.especialidad) v.especialidad = 'XXXXXXXX';
   // prácticas asignadas por el técnico según el catálogo (filas de la licencia)
   Object.assign(v, variablesPracticas(datos.filas_licencia));
   v.tipo_corto = mapeoTipo.nombre || '';
@@ -300,7 +306,7 @@ export function medidasFoto(ws, cfg, anchoImg, altoImg) {
  * @param foto null o {datos: Uint8Array, extension: 'jpeg'|'png', ancho, alto} (ya reducida/rotada si hace falta)
  * @returns {archivo: Uint8Array, nombre, avisos, escrituras}
  */
-export async function llenar(libs, { datos, tipo, mapeo, plantilla, foto }) {
+export async function llenar(libs, { datos, tipo, mapeo, plantilla, foto, firmantes }) {
   const { ExcelJS, JSZip } = libs;
   const mt = mapeo.tipos[String(tipo)];
   const v = variables(datos, mt);
@@ -309,8 +315,9 @@ export async function llenar(libs, { datos, tipo, mapeo, plantilla, foto }) {
   prepararLibro(ExcelJS, wb);
   const ws = wb.getWorksheet(mt.hoja_datos);
   const { escrituras, avisos } = planificar(ws, mt, v);
+  escrituras.push(...planFirmantes(ws, parseInt(mt.fila_datos, 10), firmantes));
   const llenaEsp = mt.columnas.some(c => c.valor.includes('{especialidad}'));
-  avisos.unshift(`Fechas de emisión/actualización/expiración${llenaEsp ? '' : ', especialidad'} y firmantes NO se llenan: se conservan los de la plantilla. Revíselas.`);
+  avisos.unshift(`Fechas de emisión/actualización/expiración${llenaEsp ? '' : ', especialidad'} NO se llenan. Los firmantes son los de la plantilla, salvo lo indicado en el paso 1. Revíselas.`);
   for (const e of escrituras) {
     const celda = ws.getCell(e.fila, e.col);
     celda.value = e.valor;
@@ -350,6 +357,54 @@ export async function llenar(libs, { datos, tipo, mapeo, plantilla, foto }) {
 }
 
 /** Vista previa sin generar el archivo: qué columnas se llenarán con qué valores. */
+// ----------------------------------------------------------------------------- firmantes (responsable OT y quien elabora)
+// En la hoja de datos: fila 1 «RESPONSABLE OT», «ELABORADO POR» / «INSPECTOR»; fila de datos con los nombres y, debajo,
+// las siglas que se imprimen en la licencia: «ELABORA/RESPONSABLE/DIRECTORA» (p. ej. BTC/GAM/NCO).
+const SIGLAS = /^\s*([A-ZÁÉÍÓÚÑ]*)\s*\/\s*([A-ZÁÉÍÓÚÑ]*)\s*\/\s*([A-ZÁÉÍÓÚÑ]*)\s*$/;
+function celdasFirmantes(ws, fila) {
+  const res = { responsable: [], elaborado: [], siglas: null };
+  ws.getRow(1).eachCell({ includeEmpty: false }, (c, n) => {
+    const h = norm(textoCelda(c.value) ?? String(c.value ?? '')).trim();
+    if (/^responsable ot\b/.test(h)) res.responsable.push(n);
+    else if (/^(elaborado por|inspector)\b/.test(h)) res.elaborado.push(n);
+  });
+  ws.getRow(fila + 1).eachCell({ includeEmpty: false }, (c, n) => {
+    if (!res.siglas && SIGLAS.test(textoCelda(c.value) ?? '')) res.siglas = n;
+  });
+  return res;
+}
+const textoDe = v => String(textoCelda(v) ?? v ?? '').replace(/\s+/g, ' ').trim();
+
+/** Firmantes que trae la plantilla: {responsable, respIniciales, elaborado, elabIniciales}. */
+export function firmantesDePlantilla(ws, fila = 2) {
+  const c = celdasFirmantes(ws, fila);
+  const m = c.siglas ? textoDe(ws.getCell(fila + 1, c.siglas).value).match(SIGLAS) : null;
+  const nombre = cols => cols.map(n => textoDe(ws.getCell(fila, n).value)).find(Boolean) || '';
+  return { responsable: nombre(c.responsable), respIniciales: m?.[2] || '', elaborado: nombre(c.elaborado), elabIniciales: m?.[1] || '' };
+}
+
+/**
+ * Escrituras de los firmantes que el técnico indicó en la página. Lo que deja vacío conserva lo de la plantilla;
+ * la tercera parte de las siglas (dirección) no se toca.
+ */
+export function planFirmantes(ws, fila, firmantes) {
+  if (!firmantes) return [];
+  const c = celdasFirmantes(ws, fila);
+  const res = [];
+  const enc = n => textoDe(ws.getCell(1, n).value);
+  const poner = (f, n, valor) => res.push({ col: n, fila: f, encabezado: `${enc(n)}${f !== fila ? ' (siglas)' : ''}`, valor, formato: null });
+  const limpio = x => String(x ?? '').replace(/\s+/g, ' ').trim();
+  if (limpio(firmantes.responsable)) for (const n of c.responsable) poner(fila, n, limpio(firmantes.responsable).toLocaleUpperCase('es'));
+  if (limpio(firmantes.elaborado)) for (const n of c.elaborado) poner(fila, n, limpio(firmantes.elaborado).toLocaleUpperCase('es'));
+  if (c.siglas) {
+    const m = textoDe(ws.getCell(fila + 1, c.siglas).value).match(SIGLAS);
+    const ini = x => limpio(x).toLocaleUpperCase('es').replace(/[^A-ZÁÉÍÓÚÑ]/g, '');
+    const nuevo = `${ini(firmantes.elabIniciales) || m[1]}/${ini(firmantes.respIniciales) || m[2]}/${m[3]}`;
+    if (nuevo !== textoDe(ws.getCell(fila + 1, c.siglas).value)) poner(fila + 1, c.siglas, nuevo);
+  }
+  return res;
+}
+
 export async function vistaPrevia(libs, { datos, tipo, mapeo, plantilla }) {
   const mt = mapeo.tipos[String(tipo)];
   const wb = new libs.ExcelJS.Workbook();

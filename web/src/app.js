@@ -4,13 +4,15 @@ import * as pdfjsWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import ExcelJS from 'exceljs/dist/exceljs.min.js';
 import JSZip from 'jszip';
 import { plantillas as PLANTILLAS_B64, mapeo as MAPEO, catalogo as CATALOGO } from 'recursos:datos';
-import { extraer, advertencias, norm } from './extractor.js';
-import { llenar, planificar, variables, tipoDesdePdf, buscarPlantilla, nombreArchivo } from './llenador.js';
+import { extraer, advertencias, norm, esCuartoNivel } from './extractor.js';
+import { sugerirTipo, NOMBRES_TIPO } from './tipoLicencia.js';
+import { llenar, planificar, variables, tipoDesdePdf, buscarPlantilla, nombreArchivo, firmantesDePlantilla, planFirmantes } from './llenador.js';
 import { sugerirPracticas, agrupar, valoresPorDefecto, requisitos, tecnicasDe, filaCatalogo, destinoPorDefecto,
   practicasDeFila, tecnicasDeFila, destinosDe, FILAS, DESTINOS, REQUISITOS, CAMPOS_FILA, esVacio } from './practicas.js';
 import { leerImagen } from './ocr.js';
-import { textoDePagina, caracteresUtiles } from './textoPdf.js';
-import { TIPOS_DOC, VIGENCIA_MESES, analizarDocumento, listaDeControl, avisosDocumentos, coincidePersona, vigencia, aDate, ddmmaaaa, titulosDatoSeguro } from './documentos.js';
+import { textoDePagina, caracteresUtiles, titulosDeTabla } from './textoPdf.js';
+import { TIPOS_DOC, VIGENCIA_MESES, analizarDocumento, listaDeControl, avisosDocumentos, coincidePersona, vigencia, aDate, ddmmaaaa, titulosDatoSeguro,
+  empleadorDeLaboral, institucionDeclarada, tituloTercerNivel } from './documentos.js';
 import { REGLAS, PROVINCIAS, NOMBRES_PROVINCIAS, provinciaOficial, ciudadOficial, provinciaDeCiudad, conTildes, fechaDdMmAaaa, generoOficial, tituloSegunGenero } from './campos.js';
 
 // pdf.js corre en la misma página (sin "worker" aparte): funciona igual con doble clic (file://) que en la web,
@@ -194,14 +196,16 @@ async function cargar(archivos) {
     }
     if (!datos) throw new Error('El PDF no parece una solicitud de licencia de GOB.EC (no se encontraron cédula ni tipo de licencia). Si es un documento escaneado, no tiene texto que leer.');
     estado.datos = normalizar(datos);
-    iniciarPracticas(estado.datos);
-    estado.original = structuredClone(estado.datos);
     estado.pdf = pdf.name + (pdfs.length > 1 ? `  (se usó este de ${pdfs.length} PDF)` : '');
     estado.imagenes = imagenes;
-    const tipo = tipoDesdePdf(datos);
-    estado.tipoDetectado = tipo;
-    estado.tipo = tipo || '1';
+    // tipo de licencia: GOB.EC solo distingue Profesional/Auxiliar; el sistema sugiere el tipo con sus razones
+    estado.tipoDetectado = tipoDesdePdf(datos);
+    estado.tipoSugerido = sugerirTipo(estado.datos);
+    estado.tipo = estado.tipoSugerido.tipo;
     $('tipo').value = estado.tipo;
+    // las prácticas después del tipo: en Mantenimiento la licencia las escribe en un solo bloque
+    iniciarPracticas(estado.datos);
+    estado.original = structuredClone(estado.datos);
     const foto = elegirFoto(imagenes, datos);
     await ponerFoto(foto);
     // los demás archivos (certificados, título, etc.) se leen en segundo plano; el mismo archivo repetido (p. ej. también en un .zip) una sola vez
@@ -247,10 +251,16 @@ function normalizar(d) {
     tercer: (d.titulos_tercer_nivel || []).map(base), cuarto: (d.titulos_cuarto_nivel || []).map(base) };
   estado.generoTitulos = d.genero;
   if (d.titulo) d.titulo = titulo(d.titulo);
+  // la solicitud solo trae títulos de cuarto nivel: la profesión NO es la especialidad; se busca en los documentos
+  estado.profesionPendiente = !(d.titulos_tercer_nivel || []).length && !!(d.titulos_cuarto_nivel || []).length;
+  estado.fuenteProfesion = '';
+  if (estado.profesionPendiente || (d.titulo && esCuartoNivel(d.titulo))) { d.titulo = ''; estado.basesTitulo.titulo = ''; estado.profesionPendiente = true; }
   d.especialidad = titulo(d.especialidad);
   d.titulos_tercer_nivel = (d.titulos_tercer_nivel || []).map(titulo);
   d.titulos_cuarto_nivel = (d.titulos_cuarto_nivel || []).map(titulo);
   if (d.fecha_nacimiento) d.fecha_nacimiento = fechaDdMmAaaa(d.fecha_nacimiento);
+  // la solicitud de GOB.EC no trae el número de renovación: primera emisión = 0 (como en las licencias emitidas); editable
+  if (!String(d.renovacion ?? '').trim()) d.renovacion = '0';
   const prov = provinciaOficial(d.provincia) || (!d.provincia && provinciaDeCiudad(d.ciudad));
   if (prov) {
     d.provincia = prov;
@@ -286,6 +296,7 @@ function camposUsados(tipo) {
       const f = campo.match(/^(gen|sel|abi)_[a-z]+$/);
       if (f) filas.add(f[1]);
       else if (campo === 'practicas') filas.add('todas');
+      else if (campo === 'instituciones') { usados.add('inst_razon_social'); listas.add('otras_instituciones'); }
       else if (!m) usados.add(campo);
       else if (m[1] === 'equipo') listas.add('equipos');
       else if (m[1] === 'fuente') listas.add('fuentes');
@@ -403,6 +414,11 @@ const etiquetaDe = k => ETIQUETAS[k] || k;
 const maximoDe = k => MAPEO.tipos[estado.tipo]?.max_caracteres?.[k];
 const PARTES_NOMBRE = new Set(['apellidos', 'nombres']);
 function errorLargo(k, v) {
+  if (k === 'titulo' && !String(v ?? '').trim()) {
+    return estado.docsListo === false && estado.profesionPendiente
+      ? 'Falta la profesión (título de tercer nivel): la solicitud no la trae; se está buscando en los documentos…'
+      : 'Falta la profesión (título de tercer nivel): no está en la solicitud ni en los documentos (título, SENESCYT, Dato Seguro). Es obligatorio registrarla.';
+  }
   if (PARTES_NOMBRE.has(k)) { // el nombre de la licencia es «apellidos nombres»: el máximo es del conjunto
     const max = maximoDe('nombre_completo');
     const n = [estado.datos.apellidos, estado.datos.nombres].map(x => String(x ?? '').trim()).filter(Boolean).join(' ').length;
@@ -493,7 +509,7 @@ function iniciarPracticas(d) {
 
 /** Valores de cada fila: los del catálogo, salvo lo que el técnico haya escrito a mano. */
 function recalcularFilas(d) {
-  const def = valoresPorDefecto(agrupar(CATALOGO, d.practicas_asignadas));
+  const def = valoresPorDefecto(agrupar(CATALOGO, d.practicas_asignadas), estado.tipo);
   for (const [f, valores] of Object.entries(def)) {
     const cur = d.filas_licencia[f] = d.filas_licencia[f] || {};
     const ant = cur._def || {};
@@ -527,11 +543,12 @@ function avisosPracticas(filasVis) {
   for (const f of ['gen', 'sel', 'abi']) {
     const fila = d.filas_licencia?.[f];
     if (!filasVis.has(f) || !fila?.practica) continue;
-    const n = lineasDe(String(fila.practica).trim());
+    // radioisótopos/actividades: uno por práctica; kV y mA: un solo valor (el mayor), salvo en Mantenimiento (un bloque)
+    const n = estado.tipo === '4' ? 1 : new Set(asignadas.filter(a => a.destino === f && a.practica).map(a => a.practica)).size;
     for (const c of CAMPOS_FILA[f].slice(1)) {
       const v = String(fila[c] ?? '').trim();
       if (!v) res.push(`${FILAS[f]}: falta «${ROTULOS_FILA[c]}» (el catálogo aún no tiene el valor): escríbalo.`);
-      else if (n > 1 && lineasDe(v) !== n) res.push(`${FILAS[f]}: hay ${n} prácticas pero ${lineasDe(v)} línea(s) en «${ROTULOS_FILA[c]}»: escriba un valor por práctica, en el mismo orden.`);
+      else if (n > 1 && !['energia', 'ma'].includes(c) && lineasDe(v) !== n) res.push(`${FILAS[f]}: hay ${n} prácticas pero ${lineasDe(v)} línea(s) en «${ROTULOS_FILA[c]}»: escriba un valor por práctica, en el mismo orden.`);
     }
   }
   return res;
@@ -687,10 +704,11 @@ function dibujarCampos() {
       if (k === 'provincia') { ubicados.add('ciudad'); hijos.push(...camposProvinciaCiudad()); continue; }
       const extra = k === 'genero' ? { opciones: () => ['Masculino', 'Femenino'], alCambiar: () => ajustarTitulosAlGenero(d) }
         : k === 'especialidad' ? {
-          aviso: v => (v ? '' : 'La solicitud no declara un título de cuarto nivel: verifique si corresponde.'),
+          aviso: v => (v || estado.tipo !== '2' ? '' : 'La solicitud no declara un título de cuarto nivel: verifique si corresponde.'),
           error: v => errorLargo(k, v), maximo: maximoDe(k),
           nota: 'solo se deben agregar especialidades relacionadas con la práctica que solicita el usuario.' }
-        : k === 'titulo' ? { aviso: () => (!d.titulos_tercer_nivel?.length && d.titulos_cuarto_nivel?.length ? 'La solicitud solo declara títulos de cuarto nivel: escriba aquí el título de tercer nivel.' : '') }
+        : k === 'titulo' ? { aviso: v => (estado.fuenteProfesion && v ? `La solicitud no trae el título de tercer nivel: se tomó de «${estado.fuenteProfesion}». Verifíquelo.` : ''),
+          error: v => errorLargo(k, v) }
         : {};
       // largo máximo (mapeo.json → max_caracteres): en rojo, impide generar
       if (maximoDe(k) || (PARTES_NOMBRE.has(k) && maximoDe('nombre_completo'))) {
@@ -730,7 +748,7 @@ function avisosDeCampos() {
   const d = estado.datos, res = [];
   for (const k of estado.visibles || []) {
     const t = k === 'provincia' ? avisoProvincia(d) : k === 'ciudad' ? avisoCiudad(d)
-      : k === 'especialidad' ? (d.especialidad ? '' : 'la solicitud no declara un título de cuarto nivel.')
+      : k === 'especialidad' ? (d.especialidad || estado.tipo !== '2' ? '' : 'la solicitud no declara un título de cuarto nivel.')
       : k === 'titulo' && !d.titulos_tercer_nivel?.length && d.titulos_cuarto_nivel?.length ? 'la solicitud solo declara títulos de cuarto nivel.'
       : REGLAS[k]?.aviso?.(String(d[k] ?? ''));
     if (t) res.push(`${etiquetaDe(k)}: ${t}`);
@@ -774,10 +792,15 @@ async function leerDocumento(f, avance) {
   const doc = await tarea.promise;
   try {
     const partes = [];
+    const titulosTabla = { tercer: [], cuarto: [] };
     let ocr = 0, conTexto = 0;
     for (let n = 1; n <= Math.min(doc.numPages, PAGINAS_TEXTO); n++) {
       const pagina = await doc.getPage(n);
       let t = await textoDePagina(pagina);
+      if (/T[ií]tulos (de )?(Tercer|Cuarto) Nivel/i.test(t)) { // tabla de títulos del Dato Seguro: se lee por columnas
+        const x = await titulosDeTabla(pagina);
+        titulosTabla.tercer.push(...x.tercer); titulosTabla.cuarto.push(...x.cuarto);
+      }
       if (caracteresUtiles(t) >= MIN_CARACTERES) conTexto++;
       else if (ocr < PAGINAS_OCR) {
         // página escaneada o con el contenido en una imagen: se dibuja y se lee con OCR
@@ -795,7 +818,7 @@ async function leerDocumento(f, avance) {
       partes.push(t);
       pagina.cleanup();
     }
-    return { texto: partes.join('\n'), lectura: ocr && conTexto ? 'texto+imagen' : ocr ? 'imagen' : 'texto' };
+    return { texto: partes.join('\n'), lectura: ocr && conTexto ? 'texto+imagen' : ocr ? 'imagen' : 'texto', titulosTabla };
   } finally { tarea.destroy(); }
 }
 
@@ -818,11 +841,14 @@ async function analizarDocumentos(archivos) {
     if (leido.lectura === 'foto') doc.tipo = 'foto';
     doc.id = i + 1;
     doc.error = leido.error;
+    doc.titulosTabla = leido.titulosTabla;
     doc.original = { tipo: doc.tipo, emision: doc.emision };
     estado.documentos.push(doc);
     dibujarDocumentos();
   }
   estado.docsListo = true;
+  profesionDeDocumentos();
+  estado.tipoSugerido = sugerirTipo(estado.datos, estado.documentos);
   if (estado.documentos.some(x => x.tipo === 'correo')) redibujarPracticas?.();
   const n = estado.documentos.length;
   mensaje('estadoDocs', n ? `Se revisaron ${n} documento(s). Verifique el tipo y la fecha de cada uno: puede corregirlos.` : 'El expediente no trae otros documentos además de la solicitud y la foto.', 'ok');
@@ -881,9 +907,13 @@ function dibujarDocumentos() {
       const p = coincidePersona(doc.texto, estado.datos);
       const v = vigencia(doc.tipo, doc.emision, tramite);
       const titulos = doc.tipo === 'identidad' ? titulosDatoSeguro(doc.texto) : '';
+      const empleo = doc.tipo === 'laboral' ? empleadorEnDoc(doc) : null;
       const persona = !p.legible ? '— (no legible)' : p.cedula ? '✔ cédula' : p.nombre ? '✔ nombre' : '⚠ no se encontró';
       return el('tr', {},
         el('td', { class: 'archivo' }, doc.nombre,
+          empleo ? el('div', { class: `empleador ${empleo.declarada ? '' : 'no-declarada'}` }, 'Lugar de trabajo: ', el('b', {}, empleo.nombre),
+            empleo.declarada ? ' ✔ declarado en la solicitud' : ' ⚠ no está entre las instituciones de la solicitud',
+            !empleo.declarada && empleo.usaInstituciones ? el('button', { type: 'button', class: 'enlace', onclick: () => agregarInstitucion(empleo.nombre) }, ' Agregar como institución de trabajo') : null) : null,
           titulos ? el('details', { class: 'texto-doc', open: '' }, el('summary', {}, 'Títulos registrados (SENESCYT, según Dato Seguro)'), el('pre', {}, titulos)) : null,
           doc.texto ? el('details', { class: 'texto-doc' }, el('summary', {}, 'Ver texto leído'), el('pre', {}, doc.texto.trim().slice(0, 4000))) : null),
         el('td', {}, crearCampo('tipo', doc, doc.original, { etiqueta: 'Tipo de documento', compacto: true, opciones: () => Object.entries(TIPOS_DOC),
@@ -895,6 +925,41 @@ function dibujarDocumentos() {
         el('td', {}, lecturaTexto[doc.lectura] || doc.lectura, doc.error ? el('div', { class: 'ayuda-campo' }, doc.error) : null));
     }))) : el('p', { class: 'vacia' }, estado.docsListo ? 'No hay otros documentos.' : 'Leyendo…'));
   dibujarListaControl();
+}
+
+/** Instituciones de trabajo declaradas (principal + otras). */
+const institucionesDeclaradas = d => [d.inst_razon_social, ...(d.otras_instituciones || []).map(o => o.razon_social)].filter(x => String(x || '').trim());
+/** ¿La licencia elegida imprime los lugares de trabajo? (Especialista, Mantenimiento, OSR) */
+const usaInstituciones = () => camposUsados(estado.tipo).usados.has('inst_razon_social');
+function empleadorEnDoc(doc) {
+  const nombre = empleadorDeLaboral(doc.texto);
+  if (!nombre) return null;
+  return { nombre, declarada: institucionDeclarada(nombre, institucionesDeclaradas(estado.datos)), usaInstituciones: usaInstituciones() };
+}
+function agregarInstitucion(nombre) {
+  const d = estado.datos;
+  if (!String(d.inst_razon_social || '').trim()) d.inst_razon_social = nombre;
+  else (d.otras_instituciones = d.otras_instituciones || []).push({ razon_social: nombre });
+  dibujarCampos();
+  dibujarDocumentos();
+  actualizar();
+}
+
+/** Profesión (título de tercer nivel) desde el título SENESCYT o el Dato Seguro, si la solicitud no la trae. */
+function profesionDeDocumentos() {
+  const d = estado.datos;
+  if (!estado.profesionPendiente || String(d.titulo || '').trim()) return; // ya la escribió el técnico
+  const r = tituloTercerNivel(estado.documentos || [], [d.titulo, d.especialidad, ...(d.titulos_cuarto_nivel || [])].join(' '));
+  if (!r) { dibujarCampos(); return; }
+  const base = conTildes(r.titulo);
+  estado.basesTitulo.titulo = base;
+  estado.basesTitulo.tercer = [base];
+  d.titulo = tituloSegunGenero(base, d.genero);
+  d.titulos_tercer_nivel = [d.titulo];
+  estado.original.titulo = d.titulo;
+  estado.fuenteProfesion = r.fuente;
+  estado.tipoSugerido = sugerirTipo(d, estado.documentos);
+  dibujarCampos();
 }
 
 // ----------------------------------------------------------------------------- vista previa y avisos
@@ -913,10 +978,20 @@ async function actualizar() {
   const yo = ++turno;
   const avisos = [];
   const tipo = estado.tipo, mt = MAPEO.tipos[tipo], ofi = oficina();
-  if (estado.tipoDetectado && estado.tipoDetectado !== tipo) avisos.push(`El PDF indica «${estado.datos.tipo_licencia}», pero se eligió otro tipo de licencia.`);
-  if (!estado.tipoDetectado) avisos.push('No se pudo reconocer el tipo de licencia en el PDF: elíjalo en la lista.');
-  $('tipoAyuda').textContent = estado.tipoDetectado ? `Según el PDF: ${estado.datos.tipo_licencia}` : '';
-  avisos.push(...(estado.datos.ajustes || []), ...avisosDeCampos(), ...advertencias(estado.datos).filter(a => !a.startsWith('Cédula con formato dudoso')));
+  const sug = estado.tipoSugerido;
+  if (sug && sug.tipo !== tipo) avisos.push(`Tipo de licencia: el sistema sugiere «${NOMBRES_TIPO[sug.tipo]}» (${sug.razones.join('; ')}), pero se eligió «${NOMBRES_TIPO[tipo]}». Verifique.`);
+  if (!estado.tipoDetectado) avisos.push('No se pudo reconocer el tipo de licencia en el PDF: verifique el tipo elegido.');
+  if (usaInstituciones()) for (const doc of estado.documentos || []) {
+    const e = doc.tipo === 'laboral' ? empleadorEnDoc(doc) : null;
+    if (e && !e.declarada) avisos.push(`Lugar de trabajo: el certificado laboral «${doc.nombre}» es de «${e.nombre}», que no está entre las instituciones de la solicitud. Si corresponde, agréguelo (sección Documentos).`);
+  }
+  const fir = firmantesActuales();
+  if (fir && !fir.elaborado.trim()) avisos.push('Paso 1: no indicó quién realiza la licencia; se conservan el nombre y las siglas de la plantilla.');
+  if (fir && fir.elaborado.trim() && !fir.elabIniciales.trim()) avisos.push('Paso 1: faltan las siglas de quien realiza la licencia.');
+  if (fir && !fir.responsable.trim()) avisos.push('Paso 1: no indicó el responsable de la oficina técnica; se conserva el de la plantilla.');
+  $('tipoAyuda').replaceChildren(...(sug ? [el('b', {}, `Sugerido: ${NOMBRES_TIPO[sug.tipo]}`), ` — ${sug.razones.join('; ')}.`,
+    estado.datos.tipo_licencia ? ` En GOB.EC eligió: «${estado.datos.tipo_licencia}».` : ''] : []));
+  avisos.push(...(estado.datos.ajustes || []), ...avisosDeCampos(), ...advertencias(estado.datos).filter(a => !a.startsWith('Cédula con formato dudoso') && a !== 'Campo vacío: Título obtenido'));
   if (estado.docsListo) avisos.push(...avisosDocumentos(listaActual(), estado.datos).map(a => `Documentos: ${a}`));
   else if (estado.documentos) avisos.push('Documentos: todavía se están leyendo los certificados (ver «Documentos del expediente»).');
   if (!estado.foto) avisos.push(estado.imagenes.length ? 'No se pudo leer la fotografía.' : 'No se encontró la fotografía: la licencia saldrá sin foto (puede agregarla con «Cambiar foto…»).');
@@ -931,8 +1006,9 @@ async function actualizar() {
     try {
       const nombre = buscarPlantilla(NOMBRES_PLANTILLAS, mt, ofi);
       textoPlantilla = `Plantilla: ${nombre}`;
-      const plan = planificar(await hojaDatos(nombre, mt), mt, v);
-      escrituras = plan.escrituras;
+      const hoja = await hojaDatos(nombre, mt);
+      const plan = planificar(hoja, mt, v);
+      escrituras = [...plan.escrituras, ...planFirmantes(hoja, parseInt(mt.fila_datos, 10), firmantesActuales())];
       avisos.push(...plan.avisos);
       habilitar = true;
     } catch (e) {
@@ -951,10 +1027,71 @@ async function actualizar() {
   const caja = $('avisos');
   caja.classList.toggle('oculto', !avisos.length);
   caja.replaceChildren(el('b', {}, 'Revise antes de generar:'), el('ul', {}, ...avisos.map(a => el('li', {}, a))));
+  const panel = $('panelAvisos');
+  panel.classList.toggle('oculto', !avisos.length && !errores.length);
+  panel.classList.toggle('con-errores', errores.length > 0);
+  $('panelTitulo').textContent = [errores.length ? `✖ ${errores.length} por corregir` : '', avisos.length ? `⚠ ${avisos.length} aviso${avisos.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
   $('numCeldas').textContent = escrituras.length;
   $('tablaVista').replaceChildren(...escrituras.map(e => el('tr', {}, el('td', {}, colLetra(e.col)), el('td', {}, e.encabezado), el('td', {}, textoValor(e.valor)))));
 }
 const colLetra = n => { let s = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
+
+// ----------------------------------------------------------------------------- firmantes (paso 1)
+// Responsable de la OT (por oficina) y quien elabora: se proponen los de la plantilla, el técnico los cambia y el navegador los recuerda.
+const TITULOS_NOMBRE = new Set(['ing', 'msc', 'mgs', 'mg', 'mgtr', 'dr', 'dra', 'lic', 'lcda', 'lcdo', 'abg', 'arq', 'tlgo', 'tlga', 'phd', 'bqf', 'econ', 'sr', 'sra']);
+/** «ING. GABRIELA ALTAMIRANO M.» -> «GAM» (primera letra de cada palabra, sin títulos). */
+function inicialesDe(nombre) {
+  return String(nombre || '').split(/\s+/).map(w => w.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g, ''))
+    .filter(w => w && !TITULOS_NOMBRE.has(w.toLowerCase())).map(w => w[0]).join('').toLocaleUpperCase('es');
+}
+const leerJson = k => { try { return JSON.parse(leerPreferencia(k) || 'null'); } catch { return null; } };
+let firmantesPlantilla = {};
+function firmantesActuales() {
+  if (!oficina()) return null;
+  return { responsable: $('respNombre').value, respIniciales: $('respIniciales').value, elaborado: $('elabNombre').value, elabIniciales: $('elabIniciales').value };
+}
+async function mostrarFirmantes() {
+  const ofi = oficina();
+  $('firmantes').classList.toggle('oculto', !ofi);
+  if (!ofi) return;
+  try {
+    const mt = MAPEO.tipos['1'];
+    firmantesPlantilla = firmantesDePlantilla(await hojaDatos(buscarPlantilla(NOMBRES_PLANTILLAS, mt, ofi), mt), parseInt(mt.fila_datos, 10));
+  } catch { firmantesPlantilla = {}; }
+  const resp = leerJson(`responsable:${ofi}`) || { nombre: firmantesPlantilla.responsable || '', iniciales: firmantesPlantilla.respIniciales || '' };
+  const elab = leerJson('elaborado') || { nombre: '', iniciales: '' };
+  $('respNombre').value = resp.nombre; $('respIniciales').value = resp.iniciales;
+  $('elabNombre').value = elab.nombre; $('elabIniciales').value = elab.iniciales;
+  for (const [nom, ini] of [['respNombre', 'respIniciales'], ['elabNombre', 'elabIniciales']]) $(ini).dataset.manual = $(ini).value && $(ini).value !== inicialesDe($(nom).value) ? '1' : '';
+  $('respAyuda').textContent = firmantesPlantilla.responsable ? `En la plantilla de ${ofi}: ${firmantesPlantilla.responsable} (${firmantesPlantilla.respIniciales || 'sin siglas'}).` : '';
+  refrescarFirmantes();
+}
+function refrescarFirmantes() {
+  const f = firmantesActuales();
+  if (!f) return;
+  const ini = x => String(x || '').toLocaleUpperCase('es').replace(/[^A-ZÁÉÍÓÚÑ]/g, '');
+  $('siglasVista').textContent = `${ini(f.elabIniciales) || firmantesPlantilla.elabIniciales || ''}/${ini(f.respIniciales) || firmantesPlantilla.respIniciales || ''}/…`;
+  $('elabAyuda').textContent = f.elaborado.trim() ? '' : 'Escriba su nombre y sus siglas: si lo deja vacío se conservan los de la plantilla.';
+}
+function iniciarFirmantes() {
+  const pares = [['respNombre', 'respIniciales'], ['elabNombre', 'elabIniciales']];
+  for (const [nom, ini] of pares) {
+    // las siglas se proponen a partir del nombre mientras el técnico no las escriba a mano
+    $(nom).addEventListener('input', () => {
+      if (!$(ini).dataset.manual) $(ini).value = inicialesDe($(nom).value);
+      guardarFirmantes();
+    });
+    $(ini).addEventListener('input', () => { $(ini).dataset.manual = $(ini).value ? '1' : ''; guardarFirmantes(); });
+  }
+}
+function guardarFirmantes() {
+  const ofi = oficina();
+  if (!ofi) return;
+  guardarPreferencia(`responsable:${ofi}`, JSON.stringify({ nombre: $('respNombre').value, iniciales: $('respIniciales').value }));
+  guardarPreferencia('elaborado', JSON.stringify({ nombre: $('elabNombre').value, iniciales: $('elabIniciales').value }));
+  refrescarFirmantes();
+  despues(actualizar);
+}
 
 // ----------------------------------------------------------------------------- generar y descargar
 async function generar() {
@@ -975,7 +1112,7 @@ async function generar() {
     for (const [f, fila] of Object.entries(estado.datos.filas_licencia || {})) {
       for (const c of Object.keys(fila)) if (typeof fila[c] === 'string') fila[c] = REGLAS[reglaFila(f, c)].alSalir(fila[c]);
     }
-    const res = await llenar(libs, { datos: estado.datos, tipo: estado.tipo, mapeo: MAPEO, plantilla: b64aBytes(PLANTILLAS_B64[nombre]), foto: estado.foto });
+    const res = await llenar(libs, { datos: estado.datos, tipo: estado.tipo, mapeo: MAPEO, plantilla: b64aBytes(PLANTILLAS_B64[nombre]), foto: estado.foto, firmantes: firmantesActuales() });
     descargar(res.archivo, res.nombre);
     // los demás avisos ya se muestran en el paso 3; aquí solo lo nuevo (p. ej. si la foto no se pudo insertar)
     const extra = res.avisos.filter(a => a.startsWith('No se pudo insertar') || a.startsWith('El mapeo no define'));
@@ -1004,9 +1141,15 @@ function iniciar() {
   const radio = guardada && document.querySelector(`input[name=oficina][value="${guardada}"]`);
   if (radio) radio.checked = true;
   for (const r of document.querySelectorAll('input[name=oficina]')) {
-    r.addEventListener('change', () => { guardarPreferencia('oficina', r.value); actualizar(); });
+    r.addEventListener('change', () => { guardarPreferencia('oficina', r.value); mostrarFirmantes().then(() => actualizar()); });
   }
-  $('tipo').addEventListener('change', () => { estado.tipo = $('tipo').value; dibujarCampos(); actualizar(); });
+  iniciarFirmantes();
+  // panel de avisos: se puede plegar; el navegador recuerda cómo lo dejó
+  const plegar = v => { $('panelAvisos').classList.toggle('minimizado', v); $('panelToggle').setAttribute('aria-expanded', String(!v)); };
+  plegar(leerPreferencia('avisosPlegados') === '1');
+  $('panelToggle').addEventListener('click', () => { const v = !$('panelAvisos').classList.contains('minimizado'); plegar(v); guardarPreferencia('avisosPlegados', v ? '1' : '0'); });
+  mostrarFirmantes();
+  $('tipo').addEventListener('change', () => { estado.tipo = $('tipo').value; if (estado.datos) recalcularFilas(estado.datos); dibujarCampos(); actualizar(); });
 
   const zona = $('zona');
   // Evita que el navegador abra el archivo si se suelta fuera de la zona
@@ -1036,5 +1179,5 @@ function iniciar() {
 
 iniciar();
 // para las pruebas automáticas: resumen de los documentos leídos
-globalThis.__estadoPracticas = () => ({ asignadas: estado.datos?.practicas_asignadas, filas: estado.datos?.filas_licencia });
+globalThis.__estadoPracticas = () => ({ asignadas: estado.datos?.practicas_asignadas, filas: estado.datos?.filas_licencia, sinReconocer: estado.datos?.practicas_sin_reconocer, equipos: estado.datos?.equipos, fuentes: estado.datos?.fuentes, titulo: estado.datos?.titulo, t3: estado.datos?.titulos_tercer_nivel, t4: estado.datos?.titulos_cuarto_nivel, fuenteProfesion: estado.fuenteProfesion });
 globalThis.__documentos = () => ({ listo: estado.docsListo, docs: (estado.documentos || []).map(({ nombre, tipo, emision, lectura, texto, error }) => ({ nombre, tipo, emision, lectura, texto, error })) });

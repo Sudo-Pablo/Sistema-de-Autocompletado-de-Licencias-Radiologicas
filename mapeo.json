@@ -1,5 +1,5 @@
 {
- "_instrucciones": "Mapeo editable. Para cada tipo de licencia: 'hoja_datos' es la hoja donde se escriben los datos (fila 'fila_datos', contando desde 1). Cada elemento de 'columnas' busca la columna cuyo ENCABEZADO (fila 1) contiene el texto indicado (sin importar tildes ni mayúsculas); 'ocurrencia' sirve cuando el mismo encabezado se repite (1 = la primera). 'valor' es el texto a escribir: entre llaves van los campos del PDF, p.ej. {nombres} {apellidos}. Si el valor queda vacío NO se escribe y se conserva lo que tenga la plantilla. Para dejar de llenar una columna, borre su línea. 'numero': true escribe el dato como número si es posible. En 'foto', 'ajuste': 'cubrir' llena todo el rango (recorta lo que sobra sin deformar) y 'contener' muestra la foto completa. 'max_caracteres' fija el largo máximo de un campo para que se lea en la licencia impresa (p. ej. 'especialidad' 55, 'titulo' 70; 'nombre_completo' cuenta apellidos y nombres juntos): si se supera, la página no deja generar hasta corregirlo. Prácticas: {gen_practica}, {gen_energia}, {gen_ma} (equipos generadores), {sel_practica}, {sel_radioisotopo}, {sel_actividad} (fuentes selladas), {abi_practica}, {abi_radioisotopo}, {abi_actividad} (fuentes abiertas) y {practicas} (todas, una por línea) salen de las prácticas que el técnico asigna en la página según el catálogo Clasificacion_practicas_categoria_riesgo.xlsx; una fila sin prácticas se escribe como XXXXXXXX en todas sus columnas.",
+ "_instrucciones": "Mapeo editable. Para cada tipo de licencia: 'hoja_datos' es la hoja donde se escriben los datos (fila 'fila_datos', contando desde 1). Cada elemento de 'columnas' busca la columna cuyo ENCABEZADO (fila 1) contiene el texto indicado (sin importar tildes ni mayúsculas); 'ocurrencia' sirve cuando el mismo encabezado se repite (1 = la primera). 'valor' es el texto a escribir: entre llaves van los campos del PDF, p.ej. {nombres} {apellidos}. Si el valor queda vacío NO se escribe y se conserva lo que tenga la plantilla. Para dejar de llenar una columna, borre su línea. 'numero': true escribe el dato como número si es posible. En 'foto', 'ajuste': 'cubrir' llena todo el rango (recorta lo que sobra sin deformar) y 'contener' muestra la foto completa. 'max_caracteres' fija el largo máximo de un campo para que se lea en la licencia impresa (p. ej. 'especialidad' 55, 'titulo' 70; 'nombre_completo' cuenta apellidos y nombres juntos): si se supera, la página no deja generar hasta corregirlo. Lugares de trabajo: {institucion1}…{institucion8} uno por columna, o {instituciones} todos en una celda, uno por línea. Prácticas: {gen_practica}, {gen_energia}, {gen_ma} (equipos generadores), {sel_practica}, {sel_radioisotopo}, {sel_actividad} (fuentes selladas), {abi_practica}, {abi_radioisotopo}, {abi_actividad} (fuentes abiertas) y {practicas} (todas, una por línea) salen de las prácticas que el técnico asigna en la página según el catálogo Clasificacion_practicas_categoria_riesgo.xlsx; una fila sin prácticas se escribe como XXXXXXXX en todas sus columnas.",
  "nombre_salida": "BORRADOR {apellidos} {nombres}.xlsx",
  "tipos": {
   "1": {
@@ -34,6 +34,11 @@
      "encabezado": "Profesion",
      "ocurrencia": 1,
      "valor": "{titulo}"
+    },
+    {
+     "encabezado": "Especialidad",
+     "ocurrencia": 1,
+     "valor": "{especialidad}"
     },
     {
      "encabezado": "PRACTICA",
@@ -120,7 +125,8 @@
    ],
    "max_caracteres": {
     "nombre_completo": 70,
-    "titulo": 70
+    "titulo": 70,
+    "especialidad": 55
    }
   },
   "2": {
@@ -283,6 +289,11 @@
      "valor": "{titulo}"
     },
     {
+     "encabezado": "Especialidad",
+     "ocurrencia": 1,
+     "valor": "{especialidad}"
+    },
+    {
      "encabezado": "PRACTICA",
      "ocurrencia": 1,
      "valor": "{gen_practica}"
@@ -367,7 +378,8 @@
    ],
    "max_caracteres": {
     "nombre_completo": 70,
-    "titulo": 70
+    "titulo": 70,
+    "especialidad": 55
    }
   },
   "4": {
@@ -402,6 +414,11 @@
      "encabezado": "Profesion",
      "ocurrencia": 1,
      "valor": "{titulo}"
+    },
+    {
+     "encabezado": "Especialidad",
+     "ocurrencia": 1,
+     "valor": "{especialidad}"
     },
     {
      "encabezado": "PRACTICA",
@@ -452,7 +469,7 @@
     {
      "encabezado": "INSTITUCION DONDE",
      "ocurrencia": 1,
-     "valor": "{institucion1}"
+     "valor": "{instituciones}"
     },
     {
      "encabezado": "GENERO",
@@ -493,7 +510,8 @@
    ],
    "max_caracteres": {
     "nombre_completo": 70,
-    "titulo": 70
+    "titulo": 70,
+    "especialidad": 55
    }
   },
   "5": {
@@ -528,6 +546,11 @@
      "encabezado": "Profesion",
      "ocurrencia": 1,
      "valor": "{titulo}"
+    },
+    {
+     "encabezado": "Especialidad",
+     "ocurrencia": 1,
+     "valor": "{especialidad}"
     },
     {
      "encabezado": "INSTITUCION",
@@ -619,7 +642,8 @@
    ],
    "max_caracteres": {
     "nombre_completo": 70,
-    "titulo": 70
+    "titulo": 70,
+    "especialidad": 55
    }
   }
  }

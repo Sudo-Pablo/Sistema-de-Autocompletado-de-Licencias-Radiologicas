@@ -42,12 +42,43 @@ Práctica, Técnica, Categoría, Tipo de fuente, ¿Requiere examen médico?, ¿�
   Si una práctica tiene varias técnicas, la licencia usa el **mayor** kV y el **mayor** mA de las técnicas elegidas.
 
 En la página, las prácticas se eligen con menús (no se escriben): en cada fila solo aparecen las prácticas con técnicas
-de ese tipo de fuente, y el menú de técnicas se habilita al elegir la práctica. Con una sola técnica la licencia dice
-«PRÁCTICA (TÉCNICA)»; con varias o sin precisar, solo la práctica. Una fila sin prácticas se escribe como XXXXXXXX.
+de ese tipo de fuente, y el menú de técnicas se habilita al elegir la práctica. En radiodiagnóstico (médico, odontológico,
+veterinario) y radiología intervencionista la licencia dice solo la práctica; en las demás, la práctica y debajo cada
+técnica entre paréntesis, como en las licencias emitidas (p. ej. «MEDIDORES NUCLEARES» / «(PORTÁTILES)»).
+Si una fila tiene varias prácticas, kV y mA llevan un solo valor: el mayor (radioisótopos y actividades, uno por práctica).
+En Mantenimiento todo va en un bloque: «INSTALACIÓN Y MANTENIMIENTO» y debajo «(PRÁCTICA: técnicas; …)», con el mayor
+kV y mA; la práctica de cada equipo se deduce del tipo de equipo declarado cuando es inequívoca.
+
+Ningún campo queda en blanco: una fila sin prácticas, las instituciones de trabajo sobrantes y la especialidad sin título
+de cuarto nivel se escriben como XXXXXXXX. La especialidad se llena en todos los tipos (p. ej. odontólogos con especialidad
+en Profesional A). El N° de renovación es 0 por defecto (la solicitud no lo trae; edítelo si es una renovación).
+
+Profesión: si la solicitud solo declara títulos de cuarto nivel, la profesión (tercer nivel) se toma de los documentos
+(registro SENESCYT o Dato Seguro). Si no aparece en ninguno, el campo queda vacío con un error en rojo: debe escribirla.
 
 Tras editar el catálogo ejecute `npm run build`: la consola dice cuántas técnicas leyó y cuántas tienen valores.
 
 > Edite las plantillas con Excel, nunca con openpyxl: openpyxl borra los logos del encabezado y del pie de página.
+
+### Firmantes (paso 1)
+
+Al elegir la oficina se muestran el responsable de la OT (el de la plantilla, editable) y quien realiza la licencia,
+cada uno con sus siglas (se proponen a partir del nombre). Van a la hoja de datos: nombres en «RESPONSABLE OT» y
+«ELABORADO POR»/«INSPECTOR», y las siglas impresas «REALIZA/RESPONSABLE/DIRECCIÓN» (la tercera parte no se cambia).
+Lo que se deja vacío conserva lo de la plantilla. El navegador lo recuerda (responsable por oficina).
+
+### Tipo de licencia sugerido
+
+GOB.EC solo distingue «Profesional» y «Auxiliar». La página sugiere el tipo y muestra por qué:
+OSR si la solicitud lo menciona; Mantenimiento si la práctica, las funciones o los equipos hablan de instalación o
+mantenimiento (más título de ingeniería de equipos y certificados del área); Especialista si tiene un título de cuarto
+nivel médico (no odontológico); Auxiliar si GOB.EC lo dice o solo tiene bachillerato; si no, Profesional A.
+El técnico puede cambiarlo; si elige otro, se muestra un aviso naranja.
+
+### Lugares de trabajo
+
+Se leen de la solicitud (institución principal y «¿Trabaja en otra institución?»). Especialista: una columna por
+institución; Mantenimiento: todas en la misma celda, una por línea (`{instituciones}` en `mapeo.json`); OSR: una.
 
 ### Documentos del expediente (certificados)
 
@@ -68,11 +99,15 @@ archivos `.zip`, también sin numerar o en subcarpetas). Todo se procesa en el n
   «Examen adicional», manda esa columna.
 - Capacitación: se exige en Mantenimiento (certificado del fabricante), Medicina Nuclear y Radioterapia; en lo demás solo
   si el título de tercer nivel no cubre la práctica (lo decide el técnico).
-- Certificado laboral (vigencia 3 meses): licencias de médico especialista.
+- Certificado laboral (vigencia 3 meses): médicos especialistas en Radiodiagnóstico médico, Medicina nuclear,
+  Radiología intervencionista o Radioterapia. La página lee el empleador del certificado y avisa si no está entre
+  las instituciones de la solicitud (con un botón para agregarlo).
 - Los documentos subidos después (subsanación) se comparan igual con la fecha ORIGINAL de la solicitud.
 - Correos de aclaración: se muestran junto a las prácticas, con los radioisótopos y actividades que mencionan.
 - Dato Seguro: se muestran los títulos registrados en la SENESCYT (útil cuando el solicitante no sube el título).
 - Todo son avisos en naranja: nunca impiden generar la licencia.
+- Los avisos y errores se muestran en un panel flotante (arriba a la derecha) que acompaña la página al desplazarse;
+  se puede plegar con su botón.
 - Si Windows no puede abrir un archivo porque la ruta pasa de 260 caracteres, la página lo indica: mueva la carpeta
   a una ubicación más corta.
 

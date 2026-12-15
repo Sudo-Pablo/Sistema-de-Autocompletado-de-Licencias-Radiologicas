@@ -95,6 +95,8 @@ export function conTildes(texto) {
 // ----------------------------------------------------------------------------- título según el género
 // Palabras en -OR que no cambian (adjetivos comparativos: "TÉCNICO SUPERIOR", no "SUPERIORA")
 const OR_INVARIABLES = new Set(['SUPERIOR', 'INFERIOR', 'MAYOR', 'MENOR', 'INTERIOR', 'EXTERIOR', 'ANTERIOR', 'POSTERIOR', 'MEJOR', 'PEOR']);
+// Palabras en -O que nombran el grado, no a la persona: no cambian
+const O_INVARIABLES = new Set(['BACHILLERATO', 'TÍTULO', 'TITULO', 'GRADO', 'POSGRADO', 'POSTGRADO', 'CURSO', 'TERCERO', 'CUARTO']);
 // El título se ajusta hasta la primera preposición: "LICENCIADO EN RADIOLOGÍA", "MÉDICO CIRUJANO", "INGENIERO EN ELECTRÓNICA"
 const CORTE_TITULO = /^(EN|DE|DEL|CON|PARA|POR|MENCI[OÓ]N|Y|E)$/;
 function palabraSegunGenero(p, fem) {
@@ -104,6 +106,7 @@ function palabraSegunGenero(p, fem) {
     return fem ? (base.endsWith('O') ? base.slice(0, -1) + 'A' : base + 'A') : base;
   }
   if (!fem) return p;
+  if (O_INVARIABLES.has(p)) return p;                                              // BACHILLERATO no es «BACHILLERATA»
   if (/^\p{L}{3,}O$/u.test(p)) return p.slice(0, -1) + 'A';                    // LICENCIADO → LICENCIADA, MÉDICO → MÉDICA
   if (/^\p{L}{3,}OR$/u.test(p) && !OR_INVARIABLES.has(p)) return p + 'A';        // DOCTOR → DOCTORA, PROFESOR → PROFESORA
   return p;                                                                       // MAGÍSTER, OBSTETRIZ, CIVIL, GENERAL…

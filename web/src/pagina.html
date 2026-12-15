@@ -33,7 +33,26 @@
       <label><input type="radio" name="oficina" value="OTG"> <b>OTG</b> Guayaquil</label>
       <label><input type="radio" name="oficina" value="OTQ"> <b>OTQ</b> Quito</label>
     </div>
-    <p class="ayuda">Se recuerda en este navegador para la próxima vez.</p>
+    <div class="firmantes oculto" id="firmantes">
+      <div class="firmante">
+        <label for="respNombre">Responsable de la oficina técnica</label>
+        <div class="firmante-fila">
+          <input type="text" id="respNombre" autocomplete="off" spellcheck="false" placeholder="ING. NOMBRE APELLIDO I.">
+          <input type="text" id="respIniciales" class="iniciales" autocomplete="off" spellcheck="false" maxlength="6" aria-label="Iniciales del responsable" placeholder="Siglas">
+        </div>
+        <small class="ayuda-campo" id="respAyuda"></small>
+      </div>
+      <div class="firmante">
+        <label for="elabNombre">Realizado por (quien elabora la licencia)</label>
+        <div class="firmante-fila">
+          <input type="text" id="elabNombre" autocomplete="off" spellcheck="false" placeholder="ING. NOMBRE APELLIDO I.">
+          <input type="text" id="elabIniciales" class="iniciales" autocomplete="off" spellcheck="false" maxlength="6" aria-label="Iniciales de quien elabora" placeholder="Siglas">
+        </div>
+        <small class="ayuda-campo" id="elabAyuda"></small>
+      </div>
+      <p class="ayuda firmantes-siglas">En la licencia: <b id="siglasVista">—</b> <span class="ayuda-campo">(realizado por / responsable OT / dirección)</span></p>
+    </div>
+    <p class="ayuda">La oficina, el responsable y quien elabora se recuerdan en este navegador para la próxima vez.</p>
   </section>
 
   <section class="paso" id="paso2">
@@ -75,8 +94,16 @@
       </div>
     </div>
 
-    <div class="bloqueos oculto" id="bloqueos" role="alert"></div>
-    <div class="avisos oculto" id="avisos"></div>
+    <!-- avisos en un panel flotante: acompaña a la página mientras se revisa -->
+    <aside class="panel-avisos oculto" id="panelAvisos" aria-label="Avisos de la revisión">
+      <button type="button" class="panel-cabecera" id="panelToggle" aria-expanded="true" aria-controls="panelCuerpo">
+        <span id="panelTitulo">Avisos</span><span class="flecha" aria-hidden="true">▾</span>
+      </button>
+      <div class="panel-cuerpo" id="panelCuerpo">
+        <div class="bloqueos oculto" id="bloqueos" role="alert"></div>
+        <div class="avisos oculto" id="avisos"></div>
+      </div>
+    </aside>
 
     <p class="ayuda">Estos datos van a la licencia. Puede corregirlos antes de generar el Excel; el botón amarillo
       <span class="restablecer muestra" aria-hidden="true">↻</span> devuelve un campo al valor leído de la solicitud.</p>

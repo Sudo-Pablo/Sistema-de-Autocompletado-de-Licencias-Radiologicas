@@ -29,6 +29,8 @@ const PRACTICAS_EXAMEN_ADICIONAL = [/medicina nuclear/, /produccion de radioisot
   /transporte/, /radiografia industrial/, /irradia/, /perfilaje/, /desechos/, /metrologia/, /instalacion y mantenimiento/];
 // Capacitación obligatoria (además de la que dependa del título): certificados de 480 h o del fabricante
 const PRACTICAS_CAPACITACION = [/medicina nuclear/, /radioterapia/, /instalacion y mantenimiento/];
+// Certificado laboral actualizado (vigencia 3 meses): médicos especialistas en estas prácticas (decisión 2026-12-15)
+const PRACTICAS_LABORAL = [/radiodiagnostico medico/, /medicina nuclear/, /radiologia intervencionista|intervencionis/, /radioterapia/];
 export const TIPO_MANTENIMIENTO = '4', TIPO_ESPECIALISTA = '2';
 
 const VACIOS = new Set(['', 'na', 'n/a', 'nn', 'n/n', '{vacio}', 'ninguno', 'ninguna', 'no aplica', 'no', '-', '0', '00', 'x']);
@@ -236,7 +238,14 @@ export function sugerirPracticas(cat, datos) {
   const asignadas = [], sinReconocer = [];
   for (const d of declarados(datos)) {
     const etiqueta = `${d.lista === 'equipos' ? 'Equipo' : 'Fuente'} ${d.i + 1}: ${d.textos.join(' · ')}`;
-    const sug = sugerirElemento(cat, d.textos);
+    let sug = sugerirElemento(cat, d.textos);
+    // «Instalación y mantenimiento» + tipo de equipo: también la práctica del equipo (solo si es inequívoca),
+    // para la licencia de Mantenimiento: «INSTALACIÓN Y MANTENIMIENTO (RADIODIAGNÓSTICO MÉDICO: …)»
+    const esMant = s => /instalacion y mantenimiento/.test(norm(s.practica));
+    if (sug.length && sug.every(esMant)) {
+      const resto = d.textos.filter(t => !/mantenimiento/.test(norm(t)));
+      if (resto.length) sug = [...sug, ...sugerirElemento(cat, resto).filter(s => !esMant(s))];
+    }
     if (!sug.length) { sinReconocer.push(etiqueta); continue; }
     for (const s of sug) {
       let a = asignadas.find(x => x.practica === s.practica && x.tecnica === s.tecnica);
@@ -257,9 +266,20 @@ export function sugerirPracticas(cat, datos) {
 }
 
 // ----------------------------------------------------------------------------- lo que va en la licencia
-/** Texto de la licencia: «PRÁCTICA (TÉCNICA)» si se eligió una sola técnica; con varias o ninguna, solo la práctica. */
-export const nombreEnLicencia = (practica, tecnicas = []) => (tecnicas.length === 1 && norm(tecnicas[0]) !== norm(practica)
-  ? `${practica} (${tecnicas[0]})` : practica).toLocaleUpperCase('es');
+// Prácticas que en la licencia van SIN técnica (decisión 2026-12-15 y licencias emitidas: «RADIODIAGNÓSTICO MÉDICO»).
+// Las demás llevan la técnica elegida entre paréntesis, como en las licencias emitidas:
+// «MEDIDORES NUCLEARES (PORTÁTILES)», «TÉCNICAS ANALÍTICAS (FLUORESCENCIA POR RAYOS X)».
+export const PRACTICAS_SIN_TECNICA = [/radiodiagnostico/, /radiologia intervencionista/];
+const tecnicaEnLicencia = t => String(t).replace(/\s*\(([^()]*)\)\s*$/, ': $1').trim(); // «Fluoroscopía (Control de carga)» -> «Fluoroscopía: Control de carga»
+/** Texto de la práctica en la licencia (ver PRACTICAS_SIN_TECNICA). */
+export const nombreEnLicencia = (practica, tecnicas = []) => {
+  const ts = tecnicas.filter(t => norm(t) !== norm(practica));
+  const sin = PRACTICAS_SIN_TECNICA.some(re => re.test(norm(practica)));
+  // cada técnica en su línea, como en las licencias emitidas: «MEDIDORES NUCLEARES\n(PORTÁTILES)»
+  return (sin || !ts.length ? practica : `${practica}\n${ts.map(t => `(${tecnicaEnLicencia(t)})`).join('\n')}`).toLocaleUpperCase('es');
+};
+/** Mantenimiento: «INSTALACIÓN Y MANTENIMIENTO» y, entre paréntesis, las prácticas y técnicas de los equipos (licencias emitidas). */
+const textoMantenimiento = ps => `INSTALACIÓN Y MANTENIMIENTO\n(${ps.map(p => `${p.practica.toLocaleUpperCase('es')}${p.tecnicas.length ? `: ${p.tecnicas.join(', ')}` : ''}`).join('; ')})`;
 
 /**
  * Agrupa las prácticas asignadas por fila de la licencia (una línea por práctica, aunque tenga varias técnicas).
@@ -277,6 +297,8 @@ export function agrupar(cat, asignadas) {
     }
   }
   for (const f of Object.keys(g)) {
+    // orden alfabético dentro de la fila, como en las licencias emitidas (RADIODIAGNÓSTICO MÉDICO antes que RADIOLOGÍA INTERVENCIONISTA)
+    g[f].sort((a, b) => norm(a.practica).localeCompare(norm(b.practica), 'es'));
     for (const p of g[f]) {
       // valores de la PRÁCTICA (sin importar la técnica elegida): sus técnicas que van en esta fila; si ninguna, todas
       const todas = tecnicasDe(cat, p.practica);
@@ -297,16 +319,27 @@ export function agrupar(cat, asignadas) {
 export const CAMPOS_FILA = { gen: ['practica', 'energia', 'ma'], sel: ['practica', 'radioisotopo', 'actividad'], abi: ['practica', 'radioisotopo', 'actividad'] };
 
 /** Valores por defecto de cada fila (prácticas y valores del catálogo, unidos con salto de línea). */
-export function valoresPorDefecto(grupos) {
+export function valoresPorDefecto(grupos, tipo) {
   const res = {};
   for (const [f, campos] of Object.entries(CAMPOS_FILA)) {
     const ps = grupos[f];
     res[f] = {};
+    if (String(tipo) === TIPO_MANTENIMIENTO && ps.length) { // una sola línea con todo lo que mantiene y los valores mayores
+      res[f].practica = textoMantenimiento(ps);
+      for (const c of campos.slice(1)) {
+        const v = ps.map(p => p.referencia[c] || '').filter(Boolean);
+        res[f][c] = c === 'energia' || c === 'ma' ? mayor(v) : unicos(v.flatMap(x => x.split('\n'))).join('\n');
+      }
+      continue;
+    }
     for (const c of campos) {
       if (c === 'practica') res[f][c] = ps.map(p => nombreEnLicencia(p.practica, p.tecnicas)).join('\n');
       else {
         const v = ps.map(p => p.referencia[c] || '');
-        res[f][c] = v.some(Boolean) ? v.join('\n').replace(/\n+$/, '') : '';
+        // kV y mA: un solo valor por fila, el mayor de sus prácticas (como en las licencias emitidas);
+        // radioisótopos y actividades: uno por línea
+        if (c === 'energia' || c === 'ma') res[f][c] = mayor(v);
+        else res[f][c] = v.some(Boolean) ? v.join('\n').replace(/\n+$/, '') : '';
       }
     }
   }
@@ -349,7 +382,9 @@ export function requisitos(cat, asignadas, tipo) {
   const cap = con(PRACTICAS_CAPACITACION);
   res.capacitacion = cap.length || mant ? { valor: 'Sí', por: mant && !cap.length ? ['Licencia de instalación y mantenimiento'] : cap }
     : { valor: 'Depende del título', por: [] };
-  res.laboral = String(tipo) === TIPO_ESPECIALISTA ? { valor: 'Sí', por: ['Licencia de médico especialista'] } : { valor: 'No', por: [] };
+  const lab = String(tipo) === TIPO_ESPECIALISTA ? con(PRACTICAS_LABORAL) : [];
+  res.laboral = lab.length ? { valor: 'Sí', por: lab.map(p => `${p} (médico especialista)`) }
+    : String(tipo) === TIPO_ESPECIALISTA && !nombres.length ? { valor: 'Sin información', por: [] } : { valor: 'No', por: [] };
   return res;
 }
 
