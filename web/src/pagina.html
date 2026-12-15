@@ -23,6 +23,7 @@
   </div>
 </header>
 
+<div class="disposicion" id="disposicion">
 <main>
   <noscript><p class="error">Esta herramienta necesita JavaScript activado en el navegador.</p></noscript>
 
@@ -94,16 +95,6 @@
       </div>
     </div>
 
-    <!-- avisos en un panel flotante: acompaña a la página mientras se revisa -->
-    <aside class="panel-avisos oculto" id="panelAvisos" aria-label="Avisos de la revisión">
-      <button type="button" class="panel-cabecera" id="panelToggle" aria-expanded="true" aria-controls="panelCuerpo">
-        <span id="panelTitulo">Avisos</span><span class="flecha" aria-hidden="true">▾</span>
-      </button>
-      <div class="panel-cuerpo" id="panelCuerpo">
-        <div class="bloqueos oculto" id="bloqueos" role="alert"></div>
-        <div class="avisos oculto" id="avisos"></div>
-      </div>
-    </aside>
 
     <p class="ayuda">Estos datos van a la licencia. Puede corregirlos antes de generar el Excel; el botón amarillo
       <span class="restablecer muestra" aria-hidden="true">↻</span> devuelve un campo al valor leído de la solicitud.</p>
@@ -141,6 +132,47 @@
     <p class="estado" id="estadoGenerar" role="status" aria-live="polite"></p>
   </section>
 </main>
+
+<!-- columna derecha (pantallas anchas): avisos y vista previa de la licencia; acompañan a la página al desplazarse -->
+<div class="columna-derecha oculto" id="columnaDerecha">
+  <!-- avisos en un panel flotante: acompaña a la página mientras se revisa -->
+  <aside class="panel-avisos oculto" id="panelAvisos" aria-label="Avisos de la revisión">
+    <button type="button" class="panel-cabecera" id="panelToggle" aria-expanded="true" aria-controls="panelCuerpo">
+      <span id="panelTitulo">Avisos</span><span class="flecha" aria-hidden="true">▾</span>
+    </button>
+    <div class="panel-cuerpo" id="panelCuerpo">
+      <p class="pista" id="panelPista">Haga clic en un aviso para ir al lugar donde se revisa.</p>
+      <div class="bloqueos oculto" id="bloqueos" role="alert"></div>
+      <div class="avisos oculto" id="avisos"></div>
+    </div>
+  </aside>
+  <section class="vista-previa" id="vistaPreviaCaja" aria-label="Vista previa de la licencia">
+    <div class="vp-cabecera">
+      <h2>Vista previa de la licencia</h2>
+      <button type="button" class="enlace" id="vpAmpliar" aria-expanded="false">Ampliar</button>
+    </div>
+    <p class="ayuda-campo" id="vpNota">Solo para mirar: así quedará la hoja de impresión con los datos actuales.</p>
+    <div class="vp-marco" id="vpMarco"><div class="vp-escala" id="vistaPrevia"></div></div>
+  </section>
+</div>
+</div>
+
+<!-- visor de documentos: solo para mirar -->
+<div class="visor oculto" id="visor" role="dialog" aria-modal="true" aria-labelledby="visorTitulo">
+  <div class="visor-caja">
+    <div class="visor-cabecera">
+      <h2 id="visorTitulo"></h2>
+      <div class="visor-botones">
+        <button type="button" id="visorMenos" title="Alejar" aria-label="Alejar">−</button>
+        <span id="visorZoom">100 %</span>
+        <button type="button" id="visorMas" title="Acercar" aria-label="Acercar">+</button>
+        <button type="button" id="visorGirar" title="Girar 90°">Girar</button>
+        <button type="button" class="cerrar" id="visorCerrar">Cerrar</button>
+      </div>
+    </div>
+    <div class="visor-cuerpo" id="visorCuerpo"></div>
+  </div>
+</div>
 
 <footer class="pie">
   <span id="version"></span> · Si un dato no se lee bien, corríjalo en el paso 3. Ante cualquier duda, revise siempre el PDF original.

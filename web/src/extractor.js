@@ -268,7 +268,8 @@ export function advertencias(d) {
     const nom = o.razon_social || `institución ${i + 1}`;
     if (/^[\d\s()+-]{6,}$/.test(o.practica || '')) av.push(`Otra institución '${nom}': la Práctica parece un número de teléfono ('${o.practica}')`);
     if (o.telefono && !/\d/.test(o.telefono)) av.push(`Otra institución '${nom}': Teléfono sin números ('${o.telefono}')`);
-    for (const k of ['tipo', 'provincia']) if (!o[k]) av.push(`Otra institución '${nom}': falta '${k}'`);
+    // la provincia de las otras instituciones no se pide en la solicitud, el formulario ni la licencia (2026-12-15)
+    if (!o.tipo) av.push(`Otra institución '${nom}': falta 'tipo'`);
   });
   for (const e of d.equipos || []) if (!/\d/.test(e.energia || '')) av.push('Equipo sin energía/potencial numérico');
   if (!d.foto_archivo) av.push('El PDF no indica el nombre del archivo de fotografía');

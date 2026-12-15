@@ -106,8 +106,19 @@ archivos `.zip`, también sin numerar o en subcarpetas). Todo se procesa en el n
 - Correos de aclaración: se muestran junto a las prácticas, con los radioisótopos y actividades que mencionan.
 - Dato Seguro: se muestran los títulos registrados en la SENESCYT (útil cuando el solicitante no sube el título).
 - Todo son avisos en naranja: nunca impiden generar la licencia.
-- Los avisos y errores se muestran en un panel flotante (arriba a la derecha) que acompaña la página al desplazarse;
-  se puede plegar con su botón.
+- Los avisos y errores se muestran en un panel que acompaña la página al desplazarse; se puede plegar con su botón.
+  Cada aviso lleva al lugar donde se revisa (campo, documento, práctica o requisito): lo abre si está plegado y lo resalta.
+- «Revisar documento» muestra cada archivo del expediente (también la solicitud de GOB.EC) en grande, con acercar,
+  alejar y girar; solo para mirar. Esc o «Cerrar» lo cierra.
+- La lista de requisitos muestra solo los documentos que se exigen (y los dudosos si se presentó el documento).
+- Los datos de facturación no se revisan: los controla otra institución y no van en la licencia.
+
+## Vista previa de la licencia
+
+Al abrir la página todo está centrado; al cargar un expediente, en pantallas anchas la columna derecha muestra los avisos y una vista previa de la hoja de impresión (FORMATO) con los
+datos actuales: logos, colores, foto, prácticas e instituciones. Es solo para mirar y se actualiza con cada cambio;
+«Ampliar» la muestra grande (Esc la cierra). En pantallas angostas aparece al final de la página. Se dibuja en la
+página a partir de la plantilla (no es el Excel): el archivo generado es el que vale.
 - Si Windows no puede abrir un archivo porque la ruta pasa de 260 caracteres, la página lo indica: mueva la carpeta
   a una ubicación más corta.
 

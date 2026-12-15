@@ -4,14 +4,15 @@ import * as pdfjsWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import ExcelJS from 'exceljs/dist/exceljs.min.js';
 import JSZip from 'jszip';
 import { plantillas as PLANTILLAS_B64, mapeo as MAPEO, catalogo as CATALOGO } from 'recursos:datos';
-import { extraer, advertencias, norm, esCuartoNivel } from './extractor.js';
+import { extraer, advertencias, norm, esCuartoNivel, textoPdf } from './extractor.js';
 import { sugerirTipo, NOMBRES_TIPO } from './tipoLicencia.js';
 import { llenar, planificar, variables, tipoDesdePdf, buscarPlantilla, nombreArchivo, firmantesDePlantilla, planFirmantes } from './llenador.js';
 import { sugerirPracticas, agrupar, valoresPorDefecto, requisitos, tecnicasDe, filaCatalogo, destinoPorDefecto,
   practicasDeFila, tecnicasDeFila, destinosDe, FILAS, DESTINOS, REQUISITOS, CAMPOS_FILA, esVacio } from './practicas.js';
 import { leerImagen } from './ocr.js';
+import { dibujarVistaPrevia } from './vistaPrevia.js';
 import { textoDePagina, caracteresUtiles, titulosDeTabla } from './textoPdf.js';
-import { TIPOS_DOC, VIGENCIA_MESES, analizarDocumento, listaDeControl, avisosDocumentos, coincidePersona, vigencia, aDate, ddmmaaaa, titulosDatoSeguro,
+import { TIPOS_DOC, VIGENCIA_MESES, analizarDocumento, listaDeControl, avisosDocumentos, vigencia, aDate, ddmmaaaa, titulosDatoSeguro,
   empleadorDeLaboral, institucionDeclarada, tituloTercerNivel } from './documentos.js';
 import { REGLAS, PROVINCIAS, NOMBRES_PROVINCIAS, provinciaOficial, ciudadOficial, provinciaDeCiudad, conTildes, fechaDdMmAaaa, generoOficial, tituloSegunGenero } from './campos.js';
 
@@ -61,7 +62,7 @@ const OCULTOS = new Set(['codigo']); // no va en la licencia
 const ANCHOS = new Set(['titulo', 'especialidad', 'inst_razon_social', 'direccion', 'correo', 'inst_direccion', 'funciones', 'tramite', 'descripcion_actualizacion']);
 
 const estado = { datos: null, original: null, tipo: '1', foto: null, pdf: '', imagenes: [] };
-const cacheHojas = new Map(); // plantilla -> hoja de datos (solo lectura, para la vista previa)
+const cacheHojas = new Map(); // plantilla -> libro (solo lectura: plan de llenado y vista previa)
 
 // ----------------------------------------------------------------------------- utilidades
 const b64aBytes = b64 => { const s = atob(b64); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
@@ -196,6 +197,8 @@ async function cargar(archivos) {
     }
     if (!datos) throw new Error('El PDF no parece una solicitud de licencia de GOB.EC (no se encontraron cédula ni tipo de licencia). Si es un documento escaneado, no tiene texto que leer.');
     estado.datos = normalizar(datos);
+    estado.archivoSolicitud = pdf;
+    try { estado.textoSolicitud = await textoPdf(pdfjsLib, await leerBytes(pdf)); } catch { estado.textoSolicitud = ''; }
     estado.pdf = pdf.name + (pdfs.length > 1 ? `  (se usó este de ${pdfs.length} PDF)` : '');
     estado.imagenes = imagenes;
     // tipo de licencia: GOB.EC solo distingue Profesional/Auxiliar; el sistema sugiere el tipo con sus razones
@@ -220,6 +223,8 @@ async function cargar(archivos) {
     $('archivoPdf').textContent = `PDF: ${estado.pdf}`;
     $('paso3').classList.remove('oculto');
     $('paso4').classList.remove('oculto');
+    $('columnaDerecha').classList.remove('oculto');
+    $('disposicion').classList.add('activa'); // recién ahora la página deja lugar a la columna derecha
     mensaje('estado', `Listo: ${[estado.datos.apellidos, estado.datos.nombres].filter(Boolean).join(' ') || 'solicitud leída'}. Revise los datos abajo.`, 'ok');
     mensaje('estadoGenerar', '');
     dibujarCampos();
@@ -475,7 +480,7 @@ function tablaLista(nombre) {
       el('td', {}, el('button', { type: 'button', class: 'enlace', title: 'Quitar esta fila', onclick: () => { d[nombre].splice(i, 1); dibujar(); actualizar(); } }, 'Quitar')))));
   };
   dibujar();
-  return el('div', { class: 'lista' },
+  return el('div', { class: 'lista', 'data-lista': nombre },
     el('h4', {}, def.titulo),
     el('table', {}, el('thead', {}, el('tr', {}, ...cols.map(c => el('th', {}, def.columnas[c][0])), el('th'))), cuerpo),
     d[nombre].length ? null : el('p', { class: 'vacia' }, 'La solicitud no declara ninguna.'),
@@ -663,7 +668,7 @@ function contenidoPracticas(filasVis, cambio) {
     ' ', el('button', { type: 'button', class: 'enlace', onclick: () => { asignadas.splice(asignadas.indexOf(a), 1); cambio(); } }, 'Quitar')));
   res.push(el('h4', {}, 'Así quedará en la licencia'),
     el('p', { class: 'nota-campo' }, el('b', {}, 'Nota: '), 'el sistema sugiere las prácticas según lo declarado. Verifique qué solicita realmente el usuario y elija en los menús la práctica y la técnica del catálogo oficial.'),
-    el('p', { class: 'ayuda-campo' }, 'Con una sola técnica la licencia dice «PRÁCTICA (TÉCNICA)»; con varias o sin precisar, solo la práctica. Los valores máximos salen del catálogo; puede corregirlos y «↻» vuelve al valor del catálogo.'),
+    el('p', { class: 'ayuda-campo' }, 'Radiodiagnóstico y radiología intervencionista van sin técnica; las demás prácticas llevan debajo su técnica entre paréntesis. Con varias prácticas en una fila, kV y mA llevan el mayor valor. Los valores máximos salen del catálogo; puede corregirlos y «↻» vuelve al valor del catálogo.'),
     ...bloques,
     otras.length ? el('ul', { class: 'referencias' }, ...otras) : null,
     el('div', { class: 'botones-practicas' },
@@ -840,6 +845,7 @@ async function analizarDocumentos(archivos) {
     const doc = analizarDocumento({ nombre, texto: leido.texto, lectura: leido.lectura }, estado.datos);
     if (leido.lectura === 'foto') doc.tipo = 'foto';
     doc.id = i + 1;
+    Object.defineProperty(doc, 'archivo', { value: f }); // para «Revisar documento» (no se copia con el resto)
     doc.error = leido.error;
     doc.titulosTabla = leido.titulosTabla;
     doc.original = { tipo: doc.tipo, emision: doc.emision };
@@ -860,7 +866,7 @@ const ESTADOS = {
   vigente: ['✔ Vigente', 'ok'], vencido: ['✖ Vencido', 'mal'], posterior: ['⚠ Fecha posterior al trámite', 'duda'],
   sin_fecha: ['⚠ Sin fecha: escríbala', 'duda'], sin_vigencia: ['Presentado', 'ok'],
 };
-const lecturaTexto = { texto: 'Texto del PDF', imagen: 'Leído de la imagen (OCR)', 'texto+imagen': 'Texto del PDF + imagen (OCR)', foto: 'Fotografía (no se lee)', error: 'No se pudo leer' };
+const lecturaTexto = { texto: 'Texto del PDF', imagen: 'Leído de la imagen', 'texto+imagen': 'Texto del PDF + imagen', foto: 'Fotografía (no se lee)', error: 'No se pudo leer' };
 
 function listaActual() {
   const d = estado.datos;
@@ -875,7 +881,8 @@ function dibujarListaControl() {
   $('fechaTramite').textContent = tramite
     ? `Fecha del trámite (según la solicitud): ${ddmmaaaa(tramite)}. La vigencia se calcula con esta fecha, aunque el documento se haya subido después (subsanación): médico y laboral ${VIGENCIA_MESES.medico} meses; psicológico, generadores, fuentes y examen adicional ${VIGENCIA_MESES.psicologico} meses.`
     : 'No se encontró la fecha del trámite en la solicitud.';
-  const lista = listaActual();
+  // solo lo que se exige (decisión 2026-12-15); «Sin información»/«Depende del título» solo si se presentó el documento
+  const lista = listaActual().filter(f => f.exige === 'Sí' || (f.exige !== 'No' && f.doc));
   const exigeTexto = e => (e === 'Sí' ? 'Sí' : e === 'No' ? 'No' : e === 'Sin información' ? 'Sin información' : e || '—');
   const filas = lista.map(f => {
     const dd = f.doc;
@@ -892,36 +899,47 @@ function dibujarListaControl() {
       el('td', {}, dd?.emision || '—'), el('td', {}, dd?.vence || '—'),
       el('td', { class: `estado-doc ${clase}` }, estadoTxt));
   });
-  $('listaControl').replaceChildren(el('table', { class: 'tabla-docs' },
+  $('listaControl').replaceChildren(!filas.length ? el('p', { class: 'vacia' }, 'Las prácticas asignadas no exigen certificados.') : el('table', { class: 'tabla-docs' },
     el('thead', {}, el('tr', {}, ...['Requisito', '¿Se exige?', 'Documento', 'Emisión', 'Válido hasta', 'Estado'].map(t => el('th', {}, t)))),
     el('tbody', {}, ...filas)));
 }
 
+/** «Revisar documento» y «Ver texto leído» de un archivo del expediente. */
+function accionesDoc(nombre, archivo, texto) {
+  return el('div', { class: 'acciones-doc' },
+    archivo ? el('button', { type: 'button', class: 'enlace', onclick: () => abrirVisor(nombre, archivo) }, 'Revisar documento') : null,
+    texto ? el('details', { class: 'texto-doc' }, el('summary', {}, 'Ver texto leído'), el('pre', {}, texto.trim().slice(0, 4000))) : null);
+}
+
 function dibujarDocumentos() {
   const docs = estado.documentos || [];
-  $('numDocs').textContent = docs.length;
   const tramite = aDate(estado.datos?.fecha_solicitud);
-  $('tablaDocs').replaceChildren(docs.length ? el('table', { class: 'tabla-docs editable' },
-    el('thead', {}, el('tr', {}, ...['Archivo', 'Tipo', 'Fecha de emisión', 'Válido hasta', 'Persona', 'Lectura'].map(t => el('th', {}, t)))),
-    el('tbody', {}, ...docs.map(doc => {
-      const p = coincidePersona(doc.texto, estado.datos);
+  // la solicitud de GOB.EC también se puede revisar (su tipo y fecha no se editan: la fecha del trámite es la base de las vigencias)
+  const sol = estado.archivoSolicitud;
+  const filaSol = sol ? el('tr', { class: 'fila-solicitud', 'data-doc': rutaDe(sol) },
+    el('td', { class: 'archivo' }, rutaDe(sol), accionesDoc(rutaDe(sol), sol, estado.textoSolicitud)),
+    el('td', {}, 'Solicitud de licencia (GOB.EC)'),
+    el('td', {}, tramite ? ddmmaaaa(tramite) : '—', el('div', { class: 'ayuda-campo' }, 'Fecha del trámite')),
+    el('td', {}, '—'), el('td', {}, 'Texto del PDF')) : null;
+  $('numDocs').textContent = docs.length + (sol ? 1 : 0);
+  $('tablaDocs').replaceChildren(docs.length || sol ? el('table', { class: 'tabla-docs editable' },
+    el('thead', {}, el('tr', {}, ...['Archivo', 'Tipo', 'Fecha de emisión', 'Válido hasta', 'Lectura'].map(t => el('th', {}, t)))),
+    el('tbody', {}, filaSol, ...docs.map(doc => {
       const v = vigencia(doc.tipo, doc.emision, tramite);
       const titulos = doc.tipo === 'identidad' ? titulosDatoSeguro(doc.texto) : '';
       const empleo = doc.tipo === 'laboral' ? empleadorEnDoc(doc) : null;
-      const persona = !p.legible ? '— (no legible)' : p.cedula ? '✔ cédula' : p.nombre ? '✔ nombre' : '⚠ no se encontró';
-      return el('tr', {},
+      return el('tr', { 'data-doc': doc.nombre },
         el('td', { class: 'archivo' }, doc.nombre,
           empleo ? el('div', { class: `empleador ${empleo.declarada ? '' : 'no-declarada'}` }, 'Lugar de trabajo: ', el('b', {}, empleo.nombre),
             empleo.declarada ? ' ✔ declarado en la solicitud' : ' ⚠ no está entre las instituciones de la solicitud',
             !empleo.declarada && empleo.usaInstituciones ? el('button', { type: 'button', class: 'enlace', onclick: () => agregarInstitucion(empleo.nombre) }, ' Agregar como institución de trabajo') : null) : null,
           titulos ? el('details', { class: 'texto-doc', open: '' }, el('summary', {}, 'Títulos registrados (SENESCYT, según Dato Seguro)'), el('pre', {}, titulos)) : null,
-          doc.texto ? el('details', { class: 'texto-doc' }, el('summary', {}, 'Ver texto leído'), el('pre', {}, doc.texto.trim().slice(0, 4000))) : null),
+          accionesDoc(doc.nombre, doc.archivo, doc.texto)),
         el('td', {}, crearCampo('tipo', doc, doc.original, { etiqueta: 'Tipo de documento', compacto: true, opciones: () => Object.entries(TIPOS_DOC),
           alCambiar: () => { dibujarDocumentos(); redibujarPracticas?.(); } })),
         el('td', {}, crearCampo('emision', doc, doc.original, { etiqueta: 'Fecha de emisión', regla: 'fecha_doc', compacto: true,
           alCambiar: () => { dibujarListaControl(); despues(actualizar); } })),
         el('td', {}, v.vence || '—'),
-        el('td', { class: p.legible && !p.coincide ? 'estado-doc duda' : '' }, persona),
         el('td', {}, lecturaTexto[doc.lectura] || doc.lectura, doc.error ? el('div', { class: 'ayuda-campo' }, doc.error) : null));
     }))) : el('p', { class: 'vacia' }, estado.docsListo ? 'No hay otros documentos.' : 'Leyendo…'));
   dibujarListaControl();
@@ -963,13 +981,175 @@ function profesionDeDocumentos() {
 }
 
 // ----------------------------------------------------------------------------- vista previa y avisos
-async function hojaDatos(nombre, mt) {
+async function libroPlantilla(nombre) {
   if (!cacheHojas.has(nombre)) {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(b64aBytes(PLANTILLAS_B64[nombre]));
-    cacheHojas.set(nombre, wb.getWorksheet(mt.hoja_datos));
+    cacheHojas.set(nombre, wb);
   }
   return cacheHojas.get(nombre);
+}
+async function hojaDatos(nombre, mt) {
+  return (await libroPlantilla(nombre)).getWorksheet(mt.hoja_datos);
+}
+
+// ----------------------------------------------------------------------------- avisos que llevan al lugar del problema
+const campoEn = k => (k ? document.querySelector(`#camposPrincipales [data-campo="${k}"]`) || document.querySelector(`#camposOtros [data-campo="${k}"]`) : null);
+const filaDoc = nombre => [...document.querySelectorAll('#tablaDocs tr[data-doc]')].find(tr => tr.dataset.doc === nombre) || null;
+/** «Título obtenido (profesión)» -> el campo con esa etiqueta. */
+function campoPorEtiqueta(t) {
+  const n = norm(t).trim();
+  if (!n) return null;
+  for (const [k, e] of Object.entries(ETIQUETAS)) if (norm(e) === n || norm(e).startsWith(`${n} (`)) { const c = campoEn(k); if (c) return c; }
+  return campoEn(Object.keys(estado.datos || {}).find(k => norm(k) === n));
+}
+// Del texto del aviso al lugar de la página donde se corrige (se busca al hacer clic: la página pudo redibujarse)
+const LUGAR_AVISO = [
+  [/^Tipo de licencia|tipo de licencia en el PDF/i, () => $('tipo')],
+  [/^Paso 1: faltan las siglas/, () => $('elabIniciales')],
+  [/^Paso 1: no indicó quién/, () => $('elabNombre')],
+  [/^Paso 1: .*responsable/, () => $('respNombre')],
+  [/^Lugar de trabajo: el certificado laboral «([^»]+)»/, m => filaDoc(m[1])],
+  [/^Documentos: todavía/, () => $('documentos')],
+  [/^Documentos: .*?«([^»]+)»/, m => filaDoc(m[1]) || $('listaControl')],
+  [/^Documentos: /, () => $('listaControl')],
+  [/^Prácticas: ([^:]+): .*?«([^»]+)»/, m => { // el valor de una fila: «Equipos generadores de radiación: falta «mA máximo»»
+    const f = Object.keys(FILAS).find(x => FILAS[x] === m[1]), c = Object.keys(ROTULOS_FILA).find(x => ROTULOS_FILA[x] === m[2]);
+    return f && c ? document.querySelector(`.practicas [data-fila="${f}"] [data-campo="${c}"]`) : null;
+  }],
+  [/^Prácticas: /, () => document.querySelector('.practicas')],
+  [/^Equipo sin energía/, () => document.querySelector('[data-lista="equipos"]') || document.querySelector('.practicas')],
+  [/^Otra institución/, () => document.querySelector('[data-lista="otras_instituciones"]') || campoEn('inst_razon_social')],
+  [/^Nombres completados/, () => campoEn('nombres')],
+  [/^Nombre \(apellidos y nombres\)/, () => campoEn('apellidos')],
+  [/^Falta la profesión/, () => campoEn('titulo')],
+  [/^La especialidad/, () => campoEn('especialidad')],
+  [/cédula de Datos Personales/, () => campoEn('cedula')],
+  [/fotograf|imágenes; se eligió/i, () => $('fotoMarco')],
+  [/^Encabezado no encontrado|^La columna '/, () => $('vista')],
+  [/^Campo vacío: (.+)$/, m => campoPorEtiqueta(m[1])],
+  [/^([^:]{2,60}):/, m => campoPorEtiqueta(m[1])],
+];
+function destinoDeAviso(texto) {
+  for (const [re, fn] of LUGAR_AVISO) { const m = String(texto).match(re); if (m) { const e = fn(m); if (e) return e; } }
+  return null;
+}
+/** Lleva a un elemento: abre lo plegado, lo centra, lo resalta un momento y, si es un campo, lo deja listo para escribir. */
+function irA(e) {
+  if (!e) return;
+  for (let p = e.parentElement; p; p = p.parentElement) if (p.tagName === 'DETAILS') p.open = true;
+  const marco = e.matches('input, select, textarea') ? e.closest('.campo, td, label') || e : e;
+  // lo alto (p. ej. todo el panel de prácticas) se muestra desde arriba; lo demás, centrado
+  marco.scrollIntoView({ behavior: 'smooth', block: marco.getBoundingClientRect().height > innerHeight * 0.7 ? 'start' : 'center' });
+  marco.classList.remove('resaltado');
+  void marco.offsetWidth; // reinicia la animación
+  marco.classList.add('resaltado');
+  setTimeout(() => marco.classList.remove('resaltado'), 2300);
+  if (e.matches('input, select, textarea')) e.focus({ preventScroll: true });
+}
+const itemAviso = a => {
+  const destino = destinoDeAviso(a);
+  return el('li', {}, destino
+    ? el('button', { type: 'button', class: 'aviso-ir', title: 'Ir al lugar del aviso', onclick: () => irA(destinoDeAviso(a)) }, a)
+    : a);
+};
+
+// ----------------------------------------------------------------------------- visor de documentos (solo para mirar)
+const visor = { archivo: null, zoom: 1, giro: 0, turno: 0, volver: null };
+const MAX_PIXELES = 16e6; // límite de los lienzos en Safari
+function abrirVisor(nombre, archivo) {
+  Object.assign(visor, { archivo, zoom: 1, giro: 0, volver: document.activeElement });
+  $('visorTitulo').textContent = nombre;
+  $('visor').classList.remove('oculto');
+  document.body.classList.add('con-visor');
+  $('visorCerrar').focus();
+  dibujarVisor();
+}
+function cerrarVisor() {
+  if ($('visor').classList.contains('oculto')) return;
+  visor.turno++;
+  $('visor').classList.add('oculto');
+  document.body.classList.remove('con-visor');
+  $('visorCuerpo').replaceChildren();
+  visor.volver?.focus?.();
+}
+/** Lienzo de una página: ancho en pantalla «ancho» px, nítido en pantallas de alta densidad, sin pasar el límite de píxeles. */
+function lienzo(anchoPx, altoPx, ancho) {
+  let dpr = Math.min(2, window.devicePixelRatio || 1);
+  const alto = ancho * altoPx / anchoPx;
+  dpr = Math.min(dpr, Math.sqrt(MAX_PIXELES / (ancho * alto)));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.floor(ancho * dpr)); c.height = Math.max(1, Math.floor(alto * dpr));
+  c.style.width = `${Math.round(ancho)}px`;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  return { c, ctx, esc: c.width / anchoPx };
+}
+async function dibujarVisor() {
+  const yo = ++visor.turno, cuerpo = $('visorCuerpo'), f = visor.archivo;
+  $('visorZoom').textContent = `${Math.round(visor.zoom * 100)} %`;
+  cuerpo.replaceChildren(el('p', { class: 'vacia' }, 'Cargando…'));
+  const ancho = Math.min(1000, Math.max(240, cuerpo.clientWidth - 40)) * visor.zoom;
+  let primera = true;
+  const poner = c => { if (yo !== visor.turno) return; if (primera) { cuerpo.replaceChildren(); primera = false; } cuerpo.append(c); };
+  try {
+    if (EXT_IMAGEN.test(f.name)) {
+      const url = URL.createObjectURL(f);
+      try {
+        const img = new Image(); img.src = url; await img.decode();
+        const gira = visor.giro % 180 !== 0, w = img.naturalWidth, h = img.naturalHeight;
+        const { c, ctx, esc } = lienzo(gira ? h : w, gira ? w : h, ancho);
+        ctx.translate(c.width / 2, c.height / 2); ctx.rotate(visor.giro * Math.PI / 180);
+        ctx.drawImage(img, -w * esc / 2, -h * esc / 2, w * esc, h * esc);
+        poner(c);
+      } finally { URL.revokeObjectURL(url); }
+      return;
+    }
+    const tarea = pdfjsLib.getDocument({ data: await leerBytes(f), verbosity: 0 });
+    try {
+      const pdf = await tarea.promise;
+      const n = Math.min(pdf.numPages, 30);
+      for (let i = 1; i <= n; i++) {
+        if (yo !== visor.turno) return;
+        const pag = await pdf.getPage(i);
+        const rotation = (pag.rotate + visor.giro) % 360;
+        const v1 = pag.getViewport({ scale: 1, rotation });
+        const { c, ctx, esc } = lienzo(v1.width, v1.height, ancho);
+        await pag.render({ canvasContext: ctx, viewport: pag.getViewport({ scale: esc, rotation }) }).promise;
+        pag.cleanup();
+        poner(c);
+      }
+      if (pdf.numPages > n) poner(el('p', { class: 'vacia' }, `Se muestran las primeras ${n} de ${pdf.numPages} páginas.`));
+    } finally { tarea.destroy(); }
+  } catch (e) {
+    if (yo === visor.turno) cuerpo.replaceChildren(el('p', { class: 'vacia' }, `No se pudo mostrar el documento: ${mensajeError(e)}`));
+  }
+}
+
+// ----------------------------------------------------------------------------- vista previa de la licencia (solo para mirar)
+const cacheBytes = new Map();
+async function actualizarVistaPrevia(nombre, mt, escrituras, yo) {
+  const caja = $('vistaPrevia');
+  if (!nombre) { caja.replaceChildren(el('p', { class: 'vacia' }, 'Elija la oficina técnica en el paso 1 para ver la licencia.')); return; }
+  try {
+    if (!cacheBytes.has(nombre)) cacheBytes.set(nombre, b64aBytes(PLANTILLAS_B64[nombre]));
+    const pagina = await dibujarVistaPrevia({ wb: await libroPlantilla(nombre), mt, escrituras, foto: estado.foto,
+      logos: { JSZip, nombre, bytes: cacheBytes.get(nombre) } });
+    if (yo !== turno) return;
+    caja.replaceChildren(pagina);
+    pagina._ajustar();
+    ajustarEscalaPrevia();
+  } catch (e) {
+    caja.replaceChildren(el('p', { class: 'vacia' }, `No se pudo dibujar la vista previa: ${e.message}`));
+  }
+}
+/** La página (A4 en puntos) se reduce para caber a lo ancho de la columna. */
+function ajustarEscalaPrevia() {
+  const pagina = $('vistaPrevia').firstElementChild, marco = $('vpMarco');
+  if (!pagina?.classList.contains('vp-pagina')) { $('vistaPrevia').style.transform = ''; marco.style.height = ''; return; }
+  const k = Math.min(1.5, (marco.clientWidth - 2) / pagina.offsetWidth);
+  $('vistaPrevia').style.transform = `scale(${k})`;
+  marco.style.height = `${pagina.offsetHeight * k + 2}px`;
 }
 
 let turno = 0;
@@ -991,7 +1171,7 @@ async function actualizar() {
   if (fir && !fir.responsable.trim()) avisos.push('Paso 1: no indicó el responsable de la oficina técnica; se conserva el de la plantilla.');
   $('tipoAyuda').replaceChildren(...(sug ? [el('b', {}, `Sugerido: ${NOMBRES_TIPO[sug.tipo]}`), ` — ${sug.razones.join('; ')}.`,
     estado.datos.tipo_licencia ? ` En GOB.EC eligió: «${estado.datos.tipo_licencia}».` : ''] : []));
-  avisos.push(...(estado.datos.ajustes || []), ...avisosDeCampos(), ...advertencias(estado.datos).filter(a => !a.startsWith('Cédula con formato dudoso') && a !== 'Campo vacío: Título obtenido'));
+  avisos.push(...(estado.datos.ajustes || []), ...avisosDeCampos(), ...advertencias(estado.datos).filter(a => !a.startsWith('Cédula con formato dudoso') && !a.startsWith('RUC/Cédula de facturación') && a !== 'Campo vacío: Título obtenido'));
   if (estado.docsListo) avisos.push(...avisosDocumentos(listaActual(), estado.datos).map(a => `Documentos: ${a}`));
   else if (estado.documentos) avisos.push('Documentos: todavía se están leyendo los certificados (ver «Documentos del expediente»).');
   if (!estado.foto) avisos.push(estado.imagenes.length ? 'No se pudo leer la fotografía.' : 'No se encontró la fotografía: la licencia saldrá sin foto (puede agregarla con «Cambiar foto…»).');
@@ -1016,23 +1196,26 @@ async function actualizar() {
     }
   }
   if (yo !== turno) return; // llegó una edición más nueva: solo la última actualiza la pantalla
+  actualizarVistaPrevia(ofi ? (() => { try { return buscarPlantilla(NOMBRES_PLANTILLAS, mt, ofi); } catch { return ''; } })() : '', mt, escrituras, yo);
   const errores = bloqueos();
   $('plantilla').textContent = textoPlantilla;
   $('generar').disabled = !habilitar || errores.length > 0;
   for (const id of ['bloqueos', 'bloqueos4']) {
     $(id).classList.toggle('oculto', !errores.length);
-    $(id).replaceChildren(el('b', {}, 'No se puede generar la licencia hasta corregir:'), el('ul', {}, ...errores.map(a => el('li', {}, a))));
+    $(id).replaceChildren(el('b', {}, 'No se puede generar la licencia hasta corregir:'), el('ul', {}, ...errores.map(itemAviso)));
   }
 
   const caja = $('avisos');
   caja.classList.toggle('oculto', !avisos.length);
-  caja.replaceChildren(el('b', {}, 'Revise antes de generar:'), el('ul', {}, ...avisos.map(a => el('li', {}, a))));
+  caja.replaceChildren(el('b', {}, 'Revise antes de generar:'), el('ul', {}, ...avisos.map(itemAviso)));
+  $('panelPista').classList.toggle('oculto', !avisos.length && !errores.length);
   const panel = $('panelAvisos');
   panel.classList.toggle('oculto', !avisos.length && !errores.length);
   panel.classList.toggle('con-errores', errores.length > 0);
   $('panelTitulo').textContent = [errores.length ? `✖ ${errores.length} por corregir` : '', avisos.length ? `⚠ ${avisos.length} aviso${avisos.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
-  $('numCeldas').textContent = escrituras.length;
-  $('tablaVista').replaceChildren(...escrituras.map(e => el('tr', {}, el('td', {}, colLetra(e.col)), el('td', {}, e.encabezado), el('td', {}, textoValor(e.valor)))));
+  const conDato = escrituras.filter(e => !/^X{4,}$/i.test(String(textoValor(e.valor)).trim())); // las que quedan XXXXXXXX no se listan
+  $('numCeldas').textContent = conDato.length;
+  $('tablaVista').replaceChildren(...conDato.map(e => el('tr', {}, el('td', {}, colLetra(e.col)), el('td', {}, e.encabezado), el('td', {}, textoValor(e.valor)))));
 }
 const colLetra = n => { let s = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
 
@@ -1149,6 +1332,24 @@ function iniciar() {
   plegar(leerPreferencia('avisosPlegados') === '1');
   $('panelToggle').addEventListener('click', () => { const v = !$('panelAvisos').classList.contains('minimizado'); plegar(v); guardarPreferencia('avisosPlegados', v ? '1' : '0'); });
   mostrarFirmantes();
+  // vista previa: se ajusta al ancho de la columna; «Ampliar» la muestra grande sobre la página
+  new ResizeObserver(() => ajustarEscalaPrevia()).observe($('vpMarco'));
+  const ampliar = v => {
+    $('vistaPreviaCaja').classList.toggle('ampliada', v);
+    $('vpAmpliar').textContent = v ? 'Cerrar' : 'Ampliar';
+    $('vpAmpliar').setAttribute('aria-expanded', String(v));
+    ajustarEscalaPrevia();
+  };
+  // visor de documentos
+  const zoom = k => { visor.zoom = Math.min(3, Math.max(0.5, Math.round(visor.zoom * k * 100) / 100)); dibujarVisor(); };
+  $('visorMas').addEventListener('click', () => zoom(1.25));
+  $('visorMenos').addEventListener('click', () => zoom(0.8));
+  $('visorGirar').addEventListener('click', () => { visor.giro = (visor.giro + 90) % 360; dibujarVisor(); });
+  $('visorCerrar').addEventListener('click', cerrarVisor);
+  $('visor').addEventListener('click', e => { if (e.target === $('visor')) cerrarVisor(); });
+  window.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarVisor(); });
+  $('vpAmpliar').addEventListener('click', () => ampliar(!$('vistaPreviaCaja').classList.contains('ampliada')));
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && $('vistaPreviaCaja').classList.contains('ampliada')) ampliar(false); });
   $('tipo').addEventListener('change', () => { estado.tipo = $('tipo').value; if (estado.datos) recalcularFilas(estado.datos); dibujarCampos(); actualizar(); });
 
   const zona = $('zona');
