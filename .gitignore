@@ -7,6 +7,8 @@ salida/
 *.jpeg
 *.png
 *.zip
+*.rar
+*.7z
 
 # ---- copias y temporales ----
 plantillas_respaldo_*/

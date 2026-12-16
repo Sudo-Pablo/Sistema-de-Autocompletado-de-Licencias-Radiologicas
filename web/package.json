@@ -12,6 +12,7 @@
     "@tesseract.js-data/spa": "1.0.0",
     "exceljs": "4.4.0",
     "jszip": "3.10.2",
+    "node-unrar-js": "2.0.2",
     "pako": "1.0.11",
     "pdfjs-dist": "6.5.438",
     "tesseract.js": "7.0.0"

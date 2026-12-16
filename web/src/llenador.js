@@ -13,12 +13,16 @@ export function tipoDesdePdf(datos) {
   return null;
 }
 
-/** Elige la plantilla: nombre que empieza con el patrón del tipo y contiene la oficina; prefiere .xlsx. */
-export function buscarPlantilla(nombres, mapeoTipo, oficina) {
+/**
+ * Elige la plantilla del tipo: el nombre empieza con el patrón del tipo; prefiere .xlsx.
+ * Hay una sola plantilla por tipo (los firmantes de cada oficina salen de mapeo.json → oficinas); si todavía
+ * hubiera una por oficina, se usa la que lleva la oficina en el nombre.
+ */
+export function buscarPlantilla(nombres, mapeoTipo, oficina = '') {
   const pat = norm(mapeoTipo.patron_archivo);
-  const cand = [...nombres].sort().filter(f => norm(f).startsWith(pat) && norm(f).includes(norm(oficina)) && !f.startsWith('~$'));
-  const f = cand.find(x => x.toLowerCase().endsWith('.xlsx'));
-  if (!f) throw new Error(`No se encontró la plantilla '${mapeoTipo.patron_archivo}' para ${oficina}`);
+  const cand = [...nombres].sort().filter(f => norm(f).startsWith(pat) && f.toLowerCase().endsWith('.xlsx') && !f.startsWith('~$'));
+  const f = (oficina && cand.find(x => norm(x).includes(norm(oficina)))) || cand[0];
+  if (!f) throw new Error(`No se encontró la plantilla '${mapeoTipo.patron_archivo}'`);
   return f;
 }
 
@@ -315,9 +319,9 @@ export async function llenar(libs, { datos, tipo, mapeo, plantilla, foto, firman
   prepararLibro(ExcelJS, wb);
   const ws = wb.getWorksheet(mt.hoja_datos);
   const { escrituras, avisos } = planificar(ws, mt, v);
-  escrituras.push(...planFirmantes(ws, parseInt(mt.fila_datos, 10), firmantes));
+  escrituras.push(...planFirmantes(ws, parseInt(mt.fila_datos, 10), firmantes, mapeo));
   const llenaEsp = mt.columnas.some(c => c.valor.includes('{especialidad}'));
-  avisos.unshift(`Fechas de emisión/actualización/expiración${llenaEsp ? '' : ', especialidad'} NO se llenan. Los firmantes son los de la plantilla, salvo lo indicado en el paso 1. Revíselas.`);
+  avisos.unshift(`Fechas de emisión/actualización/expiración${llenaEsp ? '' : ', especialidad'} NO se llenan. Los firmantes son los de la oficina técnica y los indicados en el paso 1. Revíselas.`);
   for (const e of escrituras) {
     const celda = ws.getCell(e.fila, e.col);
     celda.value = e.valor;
@@ -384,26 +388,95 @@ export function firmantesDePlantilla(ws, fila = 2) {
 }
 
 /**
- * Escrituras de los firmantes que el técnico indicó en la página. Lo que deja vacío conserva lo de la plantilla;
- * la tercera parte de las siglas (dirección) no se toca.
+ * Escrituras de los firmantes. Con una sola plantilla por tipo se escriben SIEMPRE (así no queda el de otra oficina):
+ * responsable de la OT: lo indicado en el paso 1 o, si está vacío, el de la oficina (mapeo.json → oficinas);
+ * quien elabora (y el inspector): lo indicado en el paso 1 (vacío deja la celda vacía).
+ * Siglas: «elabora/responsable/dirección»; la dirección es la de la plantilla (o mapeo.json → siglas_direccion).
+ * firmantes = {oficina, responsable, respIniciales, elaborado, elabIniciales}; null = no tocar (uso antiguo).
  */
-export function planFirmantes(ws, fila, firmantes) {
+export function planFirmantes(ws, fila, firmantes, mapeo = {}) {
   if (!firmantes) return [];
   const c = celdasFirmantes(ws, fila);
   const res = [];
   const enc = n => textoDe(ws.getCell(1, n).value);
   const poner = (f, n, valor) => res.push({ col: n, fila: f, encabezado: `${enc(n)}${f !== fila ? ' (siglas)' : ''}`, valor, formato: null });
   const limpio = x => String(x ?? '').replace(/\s+/g, ' ').trim();
-  if (limpio(firmantes.responsable)) for (const n of c.responsable) poner(fila, n, limpio(firmantes.responsable).toLocaleUpperCase('es'));
-  if (limpio(firmantes.elaborado)) for (const n of c.elaborado) poner(fila, n, limpio(firmantes.elaborado).toLocaleUpperCase('es'));
+  const ini = x => limpio(x).toLocaleUpperCase('es').replace(/[^A-ZÁÉÍÓÚÑ]/g, '');
+  const ofi = mapeo.oficinas?.[firmantes.oficina] || {};
+  const resp = limpio(firmantes.responsable) || limpio(ofi.responsable);
+  const respIni = ini(firmantes.respIniciales) || (limpio(firmantes.responsable) ? '' : ini(ofi.iniciales));
+  const elab = limpio(firmantes.elaborado);
+  for (const n of c.responsable) poner(fila, n, resp ? resp.toLocaleUpperCase('es') : null);
+  for (const n of c.elaborado) poner(fila, n, elab ? elab.toLocaleUpperCase('es') : null);
   if (c.siglas) {
     const m = textoDe(ws.getCell(fila + 1, c.siglas).value).match(SIGLAS);
-    const ini = x => limpio(x).toLocaleUpperCase('es').replace(/[^A-ZÁÉÍÓÚÑ]/g, '');
-    const nuevo = `${ini(firmantes.elabIniciales) || m[1]}/${ini(firmantes.respIniciales) || m[2]}/${m[3]}`;
-    if (nuevo !== textoDe(ws.getCell(fila + 1, c.siglas).value)) poner(fila + 1, c.siglas, nuevo);
+    const dir = m?.[3] || ini(mapeo.siglas_direccion);
+    poner(fila + 1, c.siglas, `${elab ? ini(firmantes.elabIniciales) : ''}/${respIni}/${dir}`);
   }
   return res;
 }
+
+/**
+ * Celdas de la licencia impresa (hoja FORMATO) y el campo que muestra cada una: se siguen sus fórmulas hasta la hoja de
+ * datos, directamente o a través de otra hoja (p. ej. DATOS). Devuelve {campo: {ancho_pt, alto_pt, fuente_pt, negrita,
+ * nombre_fuente, ajustar}} con la primera celda que muestra cada campo. Sirve para controlar el largo máximo solo de lo
+ * que se imprime (la Auxiliar tipo B no imprime la profesión) y para saber cuánto texto cabe en cada celda.
+ */
+export function celdasEnFormato(wb, mt) {
+  const formato = wb.getWorksheet(mt.foto?.hoja || 'FORMATO');
+  const ws = wb.getWorksheet(mt.hoja_datos);
+  if (!formato || !ws) return null;
+  const REF = /(?:'([^']+)'|([A-Za-z_][\w.]*))?(!)?\$?([A-Z]{1,3})\$?(\d+)/g;
+  const columnasDatos = (hoja, formula, vistos = new Set()) => { // columnas de la hoja de datos a las que llega la fórmula
+    const res = new Set();
+    for (const m of String(formula).matchAll(REF)) {
+      const destino = wb.getWorksheet(m[3] ? (m[1] || m[2]) : hoja.name);
+      if (!destino) continue;
+      const clave = `${destino.name}!${m[4]}${m[5]}`;
+      if (vistos.has(clave)) continue;
+      vistos.add(clave);
+      if (destino === ws) res.add(m[4]);
+      const v = destino.getCell(`${m[4]}${m[5]}`).value;
+      if (v && typeof v === 'object' && v.formula) for (const c of columnasDatos(destino, v.formula, vistos)) res.add(c);
+    }
+    return res;
+  };
+  const encabezados = [];
+  ws.getRow(1).eachCell({ includeEmpty: true }, (c, n) => { encabezados[n - 1] = textoCelda(c.value) ?? (c.value ?? ''); });
+  for (let i = 0; i < encabezados.length; i++) if (encabezados[i] === undefined) encabezados[i] = '';
+  const [cols] = resolverColumnas(encabezados, mt.columnas);
+  const camposDe = new Map(cols.map(([col, c]) => [numALetra(col + 1), [...c.valor.matchAll(/\{([^{}]+)\}/g)].map(m => m[1])]));
+  // geometría: celdas combinadas, ancho de columnas (caracteres -> puntos, como Excel) y alto de filas
+  const combinadas = new Map();
+  for (const r of formato.model.merges || []) {
+    const m = r.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/);
+    if (m) combinadas.set(`${m[1]}${m[2]}`, { c1: letraANum(m[1]), f1: +m[2], c2: letraANum(m[3]), f2: +m[4] });
+  }
+  const anchoCol = n => { const w = formato.getColumn(n).width ?? 8.43; return Math.trunc(((256 * w + Math.trunc(128 / 7)) / 256) * 7) * 0.75; };
+  const altoFila = n => formato.getRow(n).height || 15;
+  const res = {};
+  formato.eachRow({ includeEmpty: false }, row => row.eachCell({ includeEmpty: false }, c => {
+    const f = c.value && typeof c.value === 'object' ? c.value.formula : null;
+    if (!f) return;
+    const campos = [...columnasDatos(formato, f)].flatMap(l => camposDe.get(l) || []);
+    if (!campos.length) return;
+    const r = combinadas.get(c.address) || { c1: c.col, f1: +c.row, c2: c.col, f2: +c.row };
+    let ancho = 0, alto = 0;
+    for (let n = r.c1; n <= r.c2; n++) ancho += anchoCol(n);
+    for (let n = r.f1; n <= r.f2; n++) alto += altoFila(n);
+    const geo = { ancho_pt: Math.round(ancho * 10) / 10, alto_pt: Math.round(alto * 10) / 10, fuente_pt: c.font?.size || 11, negrita: !!c.font?.bold,
+      nombre_fuente: c.font?.name || 'Arial', ajustar: !!c.alignment?.wrapText };
+    for (const k of campos) if (!res[k]) res[k] = geo;
+  }));
+  if ((res.apellidos || res.nombres) && !res.nombre_completo) res.nombre_completo = res.apellidos || res.nombres;
+  return res;
+}
+/** Campos que se ven en la licencia impresa (ver celdasEnFormato). */
+export function camposEnFormato(wb, mt) {
+  const c = celdasEnFormato(wb, mt);
+  return c ? Object.keys(c).sort() : null;
+}
+const numALetra = n => { let s = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
 
 export async function vistaPrevia(libs, { datos, tipo, mapeo, plantilla }) {
   const mt = mapeo.tipos[String(tipo)];

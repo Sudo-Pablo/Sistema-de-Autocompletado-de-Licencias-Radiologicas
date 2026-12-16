@@ -41,8 +41,9 @@ def tipo_desde_pdf(datos):
 
 def buscar_plantilla(carpeta, mapeo_tipo, oficina):
     pat = norm(mapeo_tipo["patron_archivo"])
-    candidatos = [f for f in sorted(os.listdir(carpeta))
-                  if norm(f).startswith(pat) and norm(oficina) in norm(f) and not f.startswith("~$")]
+    todos = [f for f in sorted(os.listdir(carpeta)) if norm(f).startswith(pat) and not f.startswith("~$")]
+    # una sola plantilla por tipo (versión web): si no hay una con la oficina en el nombre, se usa la del tipo
+    candidatos = [f for f in todos if norm(oficina) in norm(f)] or todos
     for ext in (".xlsx", ".xls"):
         for f in candidatos:
             if f.lower().endswith(ext):

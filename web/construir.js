@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import ExcelJS from 'exceljs';
 import { catalogoDeLibro } from './src/practicas.js';
+import { buscarPlantilla, celdasEnFormato } from './src/llenador.js';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(WEB, '..');
@@ -17,8 +18,17 @@ const plantillas = {};
 for (const f of fs.readdirSync(DIR_PLANTILLAS).sort()) {
   if (f.toLowerCase().endsWith('.xlsx') && !f.startsWith('~$')) plantillas[f] = fs.readFileSync(path.join(DIR_PLANTILLAS, f)).toString('base64');
 }
-if (Object.keys(plantillas).length !== 15) console.warn(`Atención: se encontraron ${Object.keys(plantillas).length} plantillas (se esperaban 15).`);
 const mapeo = JSON.parse(fs.readFileSync(path.join(RAIZ, 'mapeo.json'), 'utf8'));
+// una plantilla por tipo; se anota qué campos se ven en la hoja FORMATO (el largo máximo solo se controla en esos)
+for (const [t, mt] of Object.entries(mapeo.tipos)) {
+  const nombre = buscarPlantilla(Object.keys(plantillas), mt);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(Buffer.from(plantillas[nombre], 'base64'));
+  mt.celdas_formato = celdasEnFormato(wb, mt); // tamaño de cada celda impresa: cuánto texto cabe
+  mt.en_formato = Object.keys(mt.celdas_formato || {}).sort();
+}
+const sobran = Object.keys(plantillas).length - Object.keys(mapeo.tipos).length;
+if (sobran) console.warn(`Atención: hay ${Object.keys(plantillas).length} plantillas en la carpeta plantillas (se espera una por tipo de licencia).`);
 
 // Catálogo oficial de prácticas (se lee la primera hoja; las columnas se buscan por su encabezado)
 const ARCHIVO_CATALOGO = path.join(RAIZ, 'Clasificacion_practicas_categoria_riesgo.xlsx');
@@ -45,6 +55,29 @@ const recursos = {
       contents: `export const nucleo = ${JSON.stringify(fs.readFileSync(NUCLEO_OCR, 'utf8'))};\nexport const idiomaGz = ${JSON.stringify(fs.readFileSync(IDIOMA_OCR).toString('base64'))};`,
       loader: 'js',
     }));
+    // lector de .rar (node-unrar-js, licencia MIT): su WebAssembly va dentro del HTML
+    b.onResolve({ filter: /^recursos:unrar$/ }, a => ({ path: a.path, namespace: 'recursos-unrar' }));
+    b.onLoad({ filter: /.*/, namespace: 'recursos-unrar' }, () => ({
+      contents: `export const unrarWasm = ${JSON.stringify(fs.readFileSync(path.join(WEB, 'node_modules', 'node-unrar-js', 'esm', 'js', 'unrar.wasm')).toString('base64'))};`,
+      loader: 'js',
+    }));
+    // El código de Emscripten de unrar arma funciones con «new Function» (eval), que la política de seguridad de la página
+    // prohíbe. Se reemplazan por sus equivalentes sin eval (lo mismo que hace Emscripten con DYNAMIC_EXECUTION=0).
+    b.onLoad({ filter: /node-unrar-js[\\/]esm[\\/]js[\\/]unrar\.js$/ }, a => {
+      let js = fs.readFileSync(a.path, 'utf8');
+      const cambios = [
+        [/function createNamedFunction\(name,body\)\{name=makeLegalFunctionName\(name\);return new Function\([\s\S]*?\)\(body\)\}/,
+          'function createNamedFunction(name,body){name=makeLegalFunctionName(name);var f=function(){"use strict";return body.apply(this,arguments)};Object.defineProperty(f,"name",{value:name});return f}'],
+        [/function craftInvokerFunction\(humanName,argTypes,classType,cppInvokerFunc,cppTargetFunc\)\{[\s\S]*?var invokerFunction=new_\(Function,args1\)\.apply\(null,args2\);return invokerFunction\}/,
+          `function craftInvokerFunction(humanName,argTypes,classType,cppInvokerFunc,cppTargetFunc){var argCount=argTypes.length;if(argCount<2){throwBindingError("argTypes array size mismatch! Must at least get return value and 'this' types!")}var isClassMethodFunc=argTypes[1]!==null&&classType!==null;var needsDestructorStack=false;for(var i=1;i<argTypes.length;++i){if(argTypes[i]!==null&&argTypes[i].destructorFunction===undefined){needsDestructorStack=true;break}}var returns=argTypes[0].name!=="void";var expected=argCount-2;return function(){if(arguments.length!==expected){throwBindingError("function "+humanName+" called with "+arguments.length+" arguments, expected "+expected+" args!")}var destructors=needsDestructorStack?[]:null;var thisWired;var wired=[];var callArgs=[cppTargetFunc];if(isClassMethodFunc){thisWired=argTypes[1].toWireType(destructors,this);callArgs.push(thisWired)}for(var i=0;i<expected;++i){wired[i]=argTypes[i+2].toWireType(destructors,arguments[i]);callArgs.push(wired[i])}var rv=cppInvokerFunc.apply(null,callArgs);if(needsDestructorStack){runDestructors(destructors)}else{for(var i=isClassMethodFunc?1:2;i<argTypes.length;++i){var param=i===1?thisWired:wired[i-2];if(argTypes[i].destructorFunction!==null){argTypes[i].destructorFunction(param)}}}if(returns){return argTypes[0].fromWireType(rv)}}}`],
+      ];
+      for (const [re, nuevo] of cambios) {
+        if (!re.test(js)) throw new Error(`node-unrar-js cambió: no se encontró ${re.source.slice(0, 40)}… (revise el reemplazo sin eval en construir.js)`);
+        js = js.replace(re, () => nuevo);
+      }
+      if (/new Function|new_\(Function/.test(js)) throw new Error('node-unrar-js todavía usa new Function: revise construir.js');
+      return { contents: js, loader: 'js' };
+    });
     b.onResolve({ filter: /^recursos:datos$/ }, a => ({ path: a.path, namespace: 'recursos' }));
     b.onLoad({ filter: /.*/, namespace: 'recursos' }, () => ({
       contents: `export const plantillas = ${JSON.stringify(plantillas)};\nexport const mapeo = ${JSON.stringify(mapeo)};\nexport const catalogo = ${JSON.stringify(catalogo)};`,

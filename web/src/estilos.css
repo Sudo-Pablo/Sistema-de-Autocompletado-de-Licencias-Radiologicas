@@ -178,6 +178,8 @@ textarea { resize: vertical; line-height: 1.35; }
 /* prácticas: texto que irá en la licencia y aclaraciones del solicitante */
 .texto-licencia { margin: .4rem 0; padding: .35rem .6rem; background: #f3f7f6; border-left: 3px solid #1b5e57; border-radius: 4px; }
 .texto-licencia span { color: #555; }
+.tecnica-licencia { display: flex; flex-wrap: wrap; gap: .2rem 1rem; align-items: center; margin: -.1rem 0 .4rem; font-size: .9rem; }
+.tecnica-licencia .casilla { display: inline-flex; gap: .3rem; align-items: center; cursor: pointer; }
 .aclaraciones { margin-top: 1rem; padding: .6rem .8rem; border: 1px dashed #b98a00; border-radius: 6px; background: #fffaf0; }
 .aclaraciones details { margin-top: .4rem; }
 .aclaraciones summary { cursor: pointer; }
@@ -237,6 +239,8 @@ textarea { resize: vertical; line-height: 1.35; }
 }
 .vista-previa.ampliada { position: fixed; inset: 1rem; z-index: 60; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
 .vista-previa.ampliada .vp-marco { max-width: 1000px; margin-left: auto; margin-right: auto; }
+.vista-previa:not(.ampliada) .vp-marco { cursor: zoom-in; }
+.vista-previa:not(.ampliada) .vp-marco:hover { outline: 2px solid var(--primario); outline-offset: 1px; }
 @media print { .columna-derecha { display: none !important; } }
 
 /* Avisos que llevan al lugar del problema */
@@ -254,6 +258,11 @@ textarea { resize: vertical; line-height: 1.35; }
 .fila-solicitud td { background: #f3f8f6; }
 .visor { position: fixed; inset: 0; z-index: 80; background: rgba(15, 23, 32, .55); display: flex; padding: 1rem; box-sizing: border-box; }
 .visor.oculto { display: none; }
+.aviso-emergente { align-items: center; justify-content: center; z-index: 90; }
+.emergente-caja { background: #fff; border-radius: 10px; max-width: 34rem; padding: 1.2rem 1.4rem; box-shadow: 0 10px 40px rgba(0,0,0,.4); border-top: 5px solid var(--error, #b3261e); }
+.emergente-caja h2 { margin: 0 0 .6rem; font-size: 1.15rem; }
+.emergente-caja p { margin: .4rem 0; line-height: 1.45; }
+.emergente-botones { display: flex; justify-content: flex-end; margin-top: 1rem; }
 .visor-caja { background: #fff; border-radius: 10px; flex: 1; display: flex; flex-direction: column; min-width: 0; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
 .visor-cabecera { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; padding: .6rem .9rem; border-bottom: 1px solid var(--borde); }
 .visor-cabecera h2 { font-size: 1rem; margin: 0; overflow-wrap: anywhere; }
@@ -266,3 +275,9 @@ textarea { resize: vertical; line-height: 1.35; }
 .visor-cuerpo canvas { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); max-width: none; }
 .visor-cuerpo .vacia { background: #fff; padding: .6rem 1rem; border-radius: 6px; }
 body.con-visor { overflow: hidden; }
+
+/* expediente ordenado (experimento) */
+.expediente-ordenado { margin-top: .8rem; }
+.expediente-ordenado .ayuda-campo { margin-top: .3rem; }
+.etiqueta-experimento { display: inline-block; margin-left: .5rem; padding: .05rem .45rem; border-radius: .6rem; font-size: .75rem;
+  background: #fff4d6; color: #7a5400; border: 1px solid #e9c46a; vertical-align: middle; }

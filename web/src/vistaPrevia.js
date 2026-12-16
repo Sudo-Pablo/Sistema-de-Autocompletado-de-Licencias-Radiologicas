@@ -16,12 +16,13 @@ const parsearRango = r => {
 /** Valor que mostrará la celda: los datos nuevos sobre la plantilla, resolviendo «=DATOS!C2», «=UPPER(LICENCIAA!C2)», «=A2». */
 function crearLector(wb, hojaDatos, escrituras) {
   const nuevo = new Map(escrituras.map(e => [`${hojaDatos}!${e.fila}:${e.col}`, e.valor]));
-  const valor = (hoja, dir, prof = 0) => {
+  // undefined = celda vacía (como en Excel: una referencia directa a una celda vacía muestra 0; dentro de MAYUSC, vacío)
+  const bruto = (hoja, dir, prof = 0) => {
     const ws = wb.getWorksheet(hoja);
     if (!ws || prof > 8) return '';
     const celda = ws.getCell(dir);
     const clave = `${hoja}!${celda.row}:${celda.col}`;
-    if (nuevo.has(clave)) return nuevo.get(clave);
+    if (nuevo.has(clave)) return nuevo.get(clave) ?? undefined;
     const f = celda.formula;
     if (f) return evaluar(f, hoja, prof + 1);
     const v = celda.value;
@@ -31,19 +32,20 @@ function crearLector(wb, hojaDatos, escrituras) {
       if (v.text) return v.text;
       return '';
     }
-    return v ?? '';
+    return v === '' || v == null ? undefined : v;
   };
-  const evaluar = (f, hoja, prof) => {
+  const evaluar = (f, hoja, prof, enTexto = false) => {
     const t = String(f).trim().replace(/^[=+]+/, '').trim();
     let m = t.match(/^UPPER\((.*)\)$/i);
-    if (m) return String(texto(evaluar(m[1], hoja, prof))).toLocaleUpperCase('es');
+    if (m) return String(texto(evaluar(m[1], hoja, prof, true) ?? '')).toLocaleUpperCase('es');
+    const ref = (h, d) => { const v = bruto(h, d, prof); return v === undefined ? (enTexto ? '' : 0) : v; };
     m = t.match(/^(?:'([^']+)'|([A-Za-z_][\w.]*))!\$?([A-Z]+)\$?(\d+)$/);
-    if (m) return valor(m[1] || m[2], `${m[3]}${m[4]}`, prof);
+    if (m) return ref(m[1] || m[2], `${m[3]}${m[4]}`);
     m = t.match(/^\$?([A-Z]+)\$?(\d+)$/);
-    if (m) return valor(hoja, `${m[1]}${m[2]}`, prof);
+    if (m) return ref(hoja, `${m[1]}${m[2]}`);
     return ''; // fechas calculadas, #REF!…: la herramienta no las llena
   };
-  return valor;
+  return (hoja, dir) => bruto(hoja, dir) ?? '';
 }
 const texto = v => (v instanceof Date
   ? `${String(v.getUTCDate()).padStart(2, '0')}/${String(v.getUTCMonth() + 1).padStart(2, '0')}/${v.getUTCFullYear()}`
@@ -165,6 +167,27 @@ export async function dibujarVistaPrevia({ wb, mt, escrituras, foto, logos }) {
   for (const w of cols) { const col = document.createElement('col'); col.style.width = `${w}pt`; cg.append(col); }
   tabla.append(cg);
   const ajustar = [];
+  // Texto de una línea que no cabe en su celda y sigue en las celdas vacías de la derecha: Excel no dibuja los bordes
+  // verticales que el texto atraviesa (p. ej. «NOMBRE:» en una columna angosta).
+  const sinBorde = new Set();
+  const medir = (() => { try { return document.createElement('canvas').getContext('2d'); } catch { return null; } })();
+  if (medir) for (let f = area.f1; f <= area.f2; f++) for (let c = area.c1; c < area.c2; c++) {
+    const k = `${f}:${c}`;
+    if (cubierta.has(k) || principal.has(k)) continue;
+    const st = ws.getCell(f, c).style || {}, al = st.alignment || {}, fuente = st.font || {};
+    if (al.wrapText || reducir.has(k) || (al.horizontal && !['left', 'general'].includes(al.horizontal))) continue;
+    const v = valor(nombreHoja, numALetra(c) + f);
+    const t = texto(v);
+    if (!t || typeof v === 'number' || v instanceof Date || t.includes('\n')) continue;
+    medir.font = `${fuente.bold ? 'bold ' : ''}${fuente.size || 11}pt "${fuente.name || 'Calibri'}", Calibri, Arial, sans-serif`;
+    let falta = medir.measureText(t).width * 0.75 + 2 - cols[c - area.c1];
+    for (let d = c + 1; falta > 0 && d <= area.c2; d++) {
+      const kd = `${f}:${d}`;
+      if (cubierta.has(kd) || principal.has(kd) || texto(valor(nombreHoja, numALetra(d) + f))) break;
+      sinBorde.add(`${f}:${d - 1}:right`); sinBorde.add(`${f}:${d}:left`);
+      falta -= cols[d - area.c1];
+    }
+  }
   for (let f = area.f1; f <= area.f2; f++) {
     const tr = document.createElement('tr');
     tr.style.height = `${filas[f - area.f1]}pt`;
@@ -183,7 +206,11 @@ export async function dibujarVistaPrevia({ wb, mt, escrituras, foto, logos }) {
       if (reducir.has(k)) al = { ...al, wrapText: false, horizontal: ['justify', 'distributed'].includes(al.horizontal) ? 'left' : al.horizontal };
       const b = { top: ws.getCell(f, c).border?.top, left: ws.getCell(f, c).border?.left,
         bottom: ws.getCell(f2, c).border?.bottom, right: ws.getCell(f, c2).border?.right };
-      for (const lado of ['top', 'right', 'bottom', 'left']) { const t = borde(b[lado]); if (t) td.style[`border-${lado}`] = t; }
+      for (const lado of ['top', 'right', 'bottom', 'left']) {
+        if (sinBorde.has(`${f}:${lado === 'right' ? c2 : c}:${lado}`)) continue;
+        const t = borde(b[lado]);
+        if (t) td.style[`border-${lado}`] = t;
+      }
       if (st.fill?.type === 'pattern' && st.fill.pattern && st.fill.pattern !== 'none') td.style.background = color(st.fill.fgColor, '');
       const v = valor(nombreHoja, numALetra(c) + f);
       const t = texto(v);
@@ -240,13 +267,12 @@ export async function dibujarVistaPrevia({ wb, mt, escrituras, foto, logos }) {
   }
   pagina.append(cont);
 
-  // logos del encabezado y pie: escalados con el documento y limitados al margen
+  // logos del encabezado y pie: escalados con el documento y a su tamaño, como Excel (no se achican para caber en el
+  // margen; lo que pasa del borde del papel se corta)
   if (logos) {
     for (const l of await logosDe(logos.JSZip, logos.nombre, logos.bytes, nombreHoja)) {
       const enc = l.pos[1] === 'H';
-      const maxAlto = Math.max(20, enc ? (mg.top - mg.header) * 72 : (mg.bottom - mg.footer) * 72 + 20);
-      const maxAncho = (anchoPapel - (mg.left + mg.right) * 72) * (l.pos[0] === 'C' ? 1 : 0.6);
-      const k = Math.min(escala, maxAlto / (l.alto || 1), maxAncho / (l.ancho || 1));
+      const k = Math.min(escala, (2 * anchoPapel) / (l.ancho || 1));
       const w = l.ancho * k, h = l.alto * k;
       const { l: cl, r: cr, t: ct, b: cb } = l.recorte;
       const caja = document.createElement('div');

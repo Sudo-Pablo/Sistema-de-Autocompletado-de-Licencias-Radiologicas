@@ -234,7 +234,7 @@ export function textoDePagina(items) {
 
 /** Lee un PDF (ArrayBuffer/Uint8Array) con pdf.js y devuelve su texto completo. */
 export async function textoPdf(pdfjsLib, datos) {
-  const tarea = pdfjsLib.getDocument({ data: datos, isEvalSupported: false, useSystemFonts: false });
+  const tarea = pdfjsLib.getDocument({ data: datos, isEvalSupported: false, useSystemFonts: false, verbosity: 0 }); // sin avisos en la consola
   const doc = await tarea.promise;
   const paginas = [];
   for (let i = 1; i <= doc.numPages; i++) {
@@ -247,6 +247,54 @@ export async function textoPdf(pdfjsLib, datos) {
 
 export async function extraer(pdfjsLib, datos) {
   return extraerTexto(await textoPdf(pdfjsLib, datos));
+}
+
+/** Cédula ecuatoriana válida (provincia 01-24 o 30, tercer dígito < 6, dígito verificador módulo 10). */
+export function cedulaValida(c) {
+  const s = String(c ?? '').replace(/\D/g, '');
+  if (s.length !== 10) return false;
+  const prov = +s.slice(0, 2);
+  if (!((prov >= 1 && prov <= 24) || prov === 30) || +s[2] >= 6) return false;
+  let suma = 0;
+  for (let i = 0; i < 9; i++) { let x = +s[i] * (i % 2 ? 1 : 2); if (x > 9) x -= 9; suma += x; }
+  return (10 - (suma % 10)) % 10 === +s[9];
+}
+
+/** La «@» de un correo leído con OCR suele salir como «Q», «d», «(O», «©»…: se repara cuando el dominio lo deja claro. */
+export function repararCorreo(correo) {
+  const c = String(correo ?? '').replace(/\s+/g, '');
+  if (!c || c.includes('@')) return correo;
+  const m = c.match(/^([\w.+-]+?)(?:\(O|\(0|\(@|@\)|©|®|Q|Y|O|d|0|a)((?:gmail|hotmail|yahoo|outlook|live|icloud|msn|protonmail)\.[a-z.]+)$/i)
+    || c.match(/^([\w.+-]+?)(?:\(O|\(0|\(@|@\)|©|®)([a-z0-9-]+(?:\.[a-z]{2,})+)$/i);
+  return m ? `${m[1]}@${m[2].toLowerCase()}` : correo;
+}
+
+/**
+ * Solicitud escaneada (el PDF es solo imagen): el texto sale del OCR y puede no tener el formato de GOB.EC.
+ * Se usa lo que extraerTexto reconozca y se completa con pistas: cédula válida, número de trámite, fecha y tipo.
+ */
+export function extraerDeOcr(texto, nombreArchivo = '') {
+  const d = extraerTexto(texto);
+  const t = String(texto || '');
+  if (!cedulaValida(d.cedula)) {
+    const c = [...t.replace(/(\d)[ .-](?=\d)/g, '$1').matchAll(/(?<!\d)(\d{10})(?!\d)/g)].map(m => m[1]).find(cedulaValida);
+    if (c) d.cedula = c;
+  }
+  if (!d.solicitud_no) {
+    const m = `${t} ${nombreArchivo}`.match(/\b017Y\s*-\s*([0-9A-Z]{6})\b/i);
+    if (m) d.solicitud_no = `017Y-${m[1].toUpperCase()}`;
+  }
+  if (!d.fecha_solicitud) {
+    const m = t.match(/\b(20\d{2})[-/](\d{2})[-/](\d{2})\b/) || t.match(/\b(\d{2})[-/](\d{2})[-/](20\d{2})\b/);
+    if (m) d.fecha_solicitud = m[1].length === 4 ? `${m[1]}-${m[2]}-${m[3]}` : `${m[3]}-${m[2]}-${m[1]}`;
+  }
+  for (const k of ['correo', 'inst_correo', 'correo_solicitante', 'fact_correo']) if (d[k]) d[k] = repararCorreo(d[k]);
+  if (!d.tipo_licencia) {
+    const n = norm(t);
+    if (/licencia\s+(ocupacional\s+)?(de\s+)?(seguridad\s+radiologica\s+)?(para\s+)?auxiliar|\bauxiliar\b/.test(n)) d.tipo_licencia = 'Auxiliar';
+    else if (/licencia\s+(ocupacional\s+)?(de\s+)?(seguridad\s+radiologica\s+)?(para\s+)?profesional|\bprofesional\b/.test(n)) d.tipo_licencia = 'Profesional';
+  }
+  return d;
 }
 
 /** Campos vacíos o dudosos para que el funcionario los revise (igual que advertencias() en Python). */

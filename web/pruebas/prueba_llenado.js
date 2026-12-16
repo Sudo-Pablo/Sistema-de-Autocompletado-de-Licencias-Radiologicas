@@ -83,7 +83,14 @@ for (const dir of fs.readdirSync(carpeta).sort()) {
       if (!generar || !img) continue;
       const bufFoto = fs.readFileSync(path.join(d, img));
       const foto = { datos: new Uint8Array(bufFoto), ...medidas(bufFoto) };
-      const r = await llenar(libs, { datos, tipo, mapeo, plantilla, foto });
+      // firmantes como en la página: responsable de la oficina (mapeo.json → oficinas) y quien elabora
+      const firmantes = { oficina, responsable: '', respIniciales: '', elaborado: 'ING. PRUEBA SISTEMA T.', elabIniciales: 'PST' };
+      const r = await llenar(libs, { datos, tipo, mapeo, plantilla, foto, firmantes });
+      const ws = new ExcelJS.Workbook(); await ws.xlsx.load(r.archivo);
+      const hoja = ws.getWorksheet(mapeo.tipos[tipo].hoja_datos);
+      const textos = []; hoja.getRow(2).eachCell(c => textos.push(String(c.text))); hoja.getRow(3).eachCell(c => textos.push(String(c.text)));
+      const resp = mapeo.oficinas[oficina];
+      if (!textos.includes(resp.responsable) || !textos.includes(`PST/${resp.iniciales}/${mapeo.siglas_direccion}`)) console.log(`FIRMANTES mal en ${exp} tipo ${tipo} ${oficina}`);
       const nombre = `${exp}_T${tipo}_${oficina}.xlsx`;
       fs.writeFileSync(path.join(salida, nombre), r.archivo);
       if (process.env.DETALLE && r.nombre !== py.nombre) console.log(`NOMBRE distinto ${exp}: py=${py.nombre} js=${r.nombre}`);

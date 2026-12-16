@@ -61,10 +61,10 @@
     <div class="zona" id="zona" tabindex="0">
       <p class="zona-titulo">Arrastre aquí la carpeta del expediente,<br>o el PDF de la solicitud junto con la fotografía</p>
       <div class="zona-botones">
-        <label class="boton secundario">Elegir archivos…<input type="file" id="elegirArchivos" multiple accept=".pdf,.jpg,.jpeg,.png,.zip,application/pdf,image/jpeg,image/png,application/zip" hidden></label>
+        <label class="boton secundario">Elegir archivos…<input type="file" id="elegirArchivos" multiple accept=".pdf,.jpg,.jpeg,.png,.zip,.rar,application/pdf,image/jpeg,image/png,application/zip,application/vnd.rar,application/x-rar-compressed" hidden></label>
         <label class="boton secundario">Elegir carpeta…<input type="file" id="elegirCarpeta" webkitdirectory multiple hidden></label>
       </div>
-      <p class="ayuda">PDF de solicitud de GOB.EC + foto (.jpg, .png o dentro de un .zip)</p>
+      <p class="ayuda">PDF de solicitud de GOB.EC + foto (.jpg, .png o dentro de un .zip o .rar)</p>
     </div>
     <p class="estado" id="estado" role="status" aria-live="polite"></p>
   </section>
@@ -108,6 +108,14 @@
         <summary>Documentos encontrados (<span id="numDocs">0</span>)</summary>
         <div id="tablaDocs"></div>
       </details>
+      <div class="expediente-ordenado oculto" id="bloqueOrdenado">
+        <button type="button" class="boton secundario" id="descargarOrdenado">Descargar expediente ordenado (.zip)</button>
+        <span class="etiqueta-experimento">Experimental</span>
+        <p class="ayuda-campo">Copia de los archivos con nombres numerados según el tipo de documento indicado arriba: 01. solicitud,
+          02. comprobante, 03. certificado médico, 04. certificado psicológico y los demás a continuación. Los que ya venían
+          numerados conservan su nombre; los que estaban en un .zip o .rar salen sueltos y los demás (Excel, Word…) van tal cual.
+          Los archivos originales no se modifican.</p>
+      </div>
     </section>
     <details class="otros">
       <summary>Otros datos leídos del PDF</summary>
@@ -151,10 +159,20 @@
       <h2>Vista previa de la licencia</h2>
       <button type="button" class="enlace" id="vpAmpliar" aria-expanded="false">Ampliar</button>
     </div>
-    <p class="ayuda-campo" id="vpNota">Solo para mirar: así quedará la hoja de impresión con los datos actuales.</p>
+    <p class="ayuda-campo" id="vpNota">Solo para mirar: así quedará la hoja de impresión con los datos actuales (vista aproximada: la posición de la foto, los logos y los saltos de línea pueden variar levemente respecto de Excel).</p>
     <div class="vp-marco" id="vpMarco"><div class="vp-escala" id="vistaPrevia"></div></div>
   </section>
 </div>
+</div>
+
+<!-- aviso antes de generar: un campo excede su largo, pero se deja generar -->
+<div class="visor aviso-emergente oculto" id="ajusteManual" role="alertdialog" aria-modal="true" aria-labelledby="ajusteTitulo" aria-describedby="ajusteTexto">
+  <div class="emergente-caja">
+    <h2 id="ajusteTitulo">Ajuste manual requerido</h2>
+    <p id="ajusteTexto">La licencia se generará, pero se requiere ajustar manualmente las dimensiones <span id="ajusteEtiqueta">del siguiente campo</span>: <b id="ajusteCampos">ESPECIALIDAD</b>, con la finalidad de ajustar el texto al espacio ofrecido por el formato de licencia.</p>
+    <p>Gracias por usar el servicio.</p>
+    <div class="emergente-botones"><button type="button" class="boton principal" id="ajusteAceptar">Entendido, finalizar</button></div>
+  </div>
 </div>
 
 <!-- visor de documentos: solo para mirar -->

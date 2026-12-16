@@ -220,7 +220,9 @@ export const REGLAS = {
   lic_practica: { filtro: v => v.toLocaleUpperCase('es'), alSalir: lineas(l => l.trim()) },
   lic_energia: { alSalir: lineas(l => (/^\d+(?:[.,]\d+)?$/.test(l.trim()) ? `${l.trim()} kV` : l.trim().replace(/^(\d+(?:[.,]\d+)?)\s*kv$/i, '$1 kV'))),
     ayuda: 'Un número solo se completa con «kV».' },
-  lic_ma: { alSalir: lineas(l => l.trim().replace(/\s*m\s*a(mp)?\.?$/i, '')), ayuda: 'Solo el número (la licencia ya dice «mA»).' },
+  // como kV: un número solo se completa con «mA» (decisión del usuario 2026-12-16: la licencia debe decir «1000 mA»)
+  lic_ma: { alSalir: lineas(l => { const m = l.trim().match(/^(\d+(?:[.,]\d+)?)\s*(m\s*a(mp)?\.?)?$/i); return m ? `${m[1]} mA` : l.trim(); }),
+    ayuda: 'Un número solo se completa con «mA».' },
   lic_texto: { alSalir: lineas(l => l.trim()) },
   fecha_doc: { filtro: mascaraFecha, teclado: 'numeric', marcador: 'dd/mm/aaaa', max: 10 },
 };

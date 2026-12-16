@@ -3,12 +3,15 @@ import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import * as pdfjsWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import ExcelJS from 'exceljs/dist/exceljs.min.js';
 import JSZip from 'jszip';
+import { abrirComprimido, EXT_COMPRIMIDO } from './comprimidos.js';
+import { planOrdenado, carpetaExpediente } from './ordenado.js';
 import { plantillas as PLANTILLAS_B64, mapeo as MAPEO, catalogo as CATALOGO } from 'recursos:datos';
-import { extraer, advertencias, norm, esCuartoNivel, textoPdf } from './extractor.js';
+import { extraer, extraerDeOcr, advertencias, norm, esCuartoNivel, textoPdf } from './extractor.js';
 import { sugerirTipo, NOMBRES_TIPO } from './tipoLicencia.js';
-import { llenar, planificar, variables, tipoDesdePdf, buscarPlantilla, nombreArchivo, firmantesDePlantilla, planFirmantes } from './llenador.js';
+import { llenar, planificar, variables, tipoDesdePdf, buscarPlantilla, nombreArchivo, planFirmantes } from './llenador.js';
 import { sugerirPracticas, agrupar, valoresPorDefecto, requisitos, tecnicasDe, filaCatalogo, destinoPorDefecto,
-  practicasDeFila, tecnicasDeFila, destinosDe, FILAS, DESTINOS, REQUISITOS, CAMPOS_FILA, esVacio } from './practicas.js';
+  practicasDeFila, tecnicasDeFila, destinosDe, FILAS, DESTINOS, REQUISITOS, CAMPOS_FILA, esVacio, llevaTecnica, sugerirPorFormacion } from './practicas.js';
+import { cabeEnCelda } from './capacidad.js';
 import { leerImagen } from './ocr.js';
 import { dibujarVistaPrevia } from './vistaPrevia.js';
 import { textoDePagina, caracteresUtiles, titulosDeTabla } from './textoPdf.js';
@@ -67,7 +70,7 @@ const cacheHojas = new Map(); // plantilla -> libro (solo lectura: plan de llena
 // ----------------------------------------------------------------------------- utilidades
 const b64aBytes = b64 => { const s = atob(b64); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
 const leerBytes = f => (f.arrayBuffer ? f.arrayBuffer() : new Response(f).arrayBuffer()).then(b => new Uint8Array(b));
-const textoValor = v => (v instanceof Date ? `${String(v.getUTCDate()).padStart(2, '0')}/${String(v.getUTCMonth() + 1).padStart(2, '0')}/${v.getUTCFullYear()}` : String(v));
+const textoValor = v => (v == null ? '' : v instanceof Date ? `${String(v.getUTCDate()).padStart(2, '0')}/${String(v.getUTCMonth() + 1).padStart(2, '0')}/${v.getUTCFullYear()}` : String(v));
 const sinExt = n => norm(String(n).replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '')).trim();
 function el(etiqueta, attrs = {}, ...hijos) {
   const e = document.createElement(etiqueta);
@@ -108,26 +111,21 @@ async function archivosDeArrastre(dt) {
 const conRuta = (f, ruta) => { Object.defineProperty(f, 'ruta', { value: ruta }); return f; };
 const rutaDe = f => f.ruta || (f.webkitRelativePath ? f.webkitRelativePath.split('/').slice(1).join(' › ') : '') || f.name;
 
-/** Separa PDF e imágenes; las imágenes y los PDF dentro de un .zip también cuentan. */
+/** Separa PDF e imágenes; las imágenes y los PDF dentro de un .zip o .rar (también anidados) también cuentan. */
 async function clasificar(archivos) {
-  const pdfs = [], imagenes = [];
+  const pdfs = [], imagenes = [], salida = { archivos: [], avisos: [], sinAbrir: [] }, otros = [];
+  const esUtil = n => /\.pdf$/i.test(n) || EXT_IMAGEN.test(n);
   for (const f of archivos) {
     if (f.name.startsWith('.') || f.name.startsWith('~$')) continue;
-    if (/\.pdf$/i.test(f.name)) pdfs.push(f);
-    else if (EXT_IMAGEN.test(f.name)) imagenes.push(f);
-    else if (/\.zip$/i.test(f.name)) {
-      try {
-        const zip = await JSZip.loadAsync(await leerBytes(f));
-        for (const e of Object.values(zip.files)) {
-          if (e.dir || e.name.startsWith('__MACOSX/')) continue;
-          const nombre = e.name.split('/').pop();
-          if (EXT_IMAGEN.test(nombre)) imagenes.push(conRuta(new File([await e.async('uint8array')], nombre, { type: /\.png$/i.test(nombre) ? 'image/png' : 'image/jpeg' }), `${f.name} › ${nombre}`));
-          else if (/\.pdf$/i.test(nombre)) pdfs.push(conRuta(new File([await e.async('uint8array')], nombre, { type: 'application/pdf' }), `${f.name} › ${nombre}`));
-        }
-      } catch { /* zip dañado: se ignora */ }
+    if (esUtil(f.name)) salida.archivos.push(f);
+    else if (EXT_COMPRIMIDO.test(f.name)) await abrirComprimido(f, await leerBytes(f), salida, { esUtil, conRuta, ruta: rutaDe(f) });
+    else {
+      if (/\.(7z|tar|gz|tgz|bz2|xz)$/i.test(f.name)) salida.avisos.push(`«${rutaDe(f)}»: este tipo de comprimido no se puede abrir aquí (solo .zip y .rar). Descomprímalo y cargue los archivos.`);
+      otros.push(f); // Excel, Word, etc.: no se leen, pero van tal cual al expediente ordenado
     }
   }
-  return { pdfs, imagenes };
+  for (const f of salida.archivos) (/\.pdf$/i.test(f.name) ? pdfs : imagenes).push(f);
+  return { pdfs, imagenes, avisos: salida.avisos, sinAbrir: [...salida.sinAbrir, ...otros] };
 }
 
 /** Elige la foto: la que se llama como indica el PDF; si hay una sola, esa. */
@@ -163,8 +161,12 @@ async function prepararFoto(archivo) {
 }
 
 async function ponerFoto(archivo) {
-  if (estado.foto?.url) URL.revokeObjectURL(estado.foto.url);
+  // la foto anterior se libera después: la vista previa todavía la muestra hasta redibujarse (si se libera ya,
+  // Safari/Brave anotan «Failed to load resource» en la consola)
+  const vieja = estado.foto?.url;
+  if (vieja) setTimeout(() => URL.revokeObjectURL(vieja), 30_000);
   estado.foto = null;
+  estado.archivoFoto = archivo || null; // el archivo original, para el expediente ordenado
   const marco = $('fotoMarco');
   marco.replaceChildren(el('span', {}, 'Sin fotografía'));
   $('quitarFoto').classList.add('oculto');
@@ -183,10 +185,10 @@ async function ponerFoto(archivo) {
 async function cargar(archivos) {
   mensaje('estado', 'Leyendo el expediente…');
   try {
-    const { pdfs, imagenes } = await clasificar(archivos);
+    const { pdfs, imagenes, avisos: avisosComprimidos, sinAbrir } = await clasificar(archivos);
     if (!pdfs.length) {
       if (imagenes.length && estado.datos) { await ponerFoto(elegirFoto(imagenes, estado.datos)); actualizar(); mensaje('estado', 'Fotografía actualizada.', 'ok'); return; }
-      throw new Error('No se encontró ningún PDF. Arrastre el PDF de la solicitud de GOB.EC (y la foto).');
+      throw new Error(avisosComprimidos.length ? avisosComprimidos.join(' ') : 'No se encontró ningún PDF. Arrastre el PDF de la solicitud de GOB.EC (y la foto).');
     }
     // Si hay varios PDF se usa el que tiene datos de una solicitud de licencia
     let datos = null, pdf = null;
@@ -195,16 +197,25 @@ async function cargar(archivos) {
       try { d = await extraer(pdfjsLib, await leerBytes(f)); } catch { continue; }
       if (d.cedula || d.tipo_licencia) { datos = d; pdf = f; break; }
     }
-    if (!datos) throw new Error('El PDF no parece una solicitud de licencia de GOB.EC (no se encontraron cédula ni tipo de licencia). Si es un documento escaneado, no tiene texto que leer.');
+    // ninguno tiene texto de solicitud: puede ser una solicitud escaneada (solo imagen); se lee con OCR
+    let textoOcr = '';
+    if (!datos) ({ datos, pdf, textoOcr } = await solicitudEscaneada(pdfs));
+    if (!datos) throw new Error('No se encontró la solicitud de licencia de GOB.EC: ningún PDF tiene cédula ni tipo de licencia (tampoco leyendo sus imágenes con OCR).');
     estado.datos = normalizar(datos);
+    if (avisosComprimidos.length) estado.datos.ajustes = [...(estado.datos.ajustes || []), ...avisosComprimidos];
     estado.archivoSolicitud = pdf;
-    try { estado.textoSolicitud = await textoPdf(pdfjsLib, await leerBytes(pdf)); } catch { estado.textoSolicitud = ''; }
+    estado.sinAbrir = sinAbrir; // comprimidos que no se pudieron abrir y archivos que no se leen (Excel, Word…): van tal cual al expediente ordenado
+    estado.solicitudOcr = !!textoOcr;
+    if (textoOcr) estado.textoSolicitud = textoOcr;
+    else try { estado.textoSolicitud = await textoPdf(pdfjsLib, await leerBytes(pdf)); } catch { estado.textoSolicitud = ''; }
     estado.pdf = pdf.name + (pdfs.length > 1 ? `  (se usó este de ${pdfs.length} PDF)` : '');
     estado.imagenes = imagenes;
     // tipo de licencia: GOB.EC solo distingue Profesional/Auxiliar; el sistema sugiere el tipo con sus razones
     estado.tipoDetectado = tipoDesdePdf(datos);
     estado.tipoSugerido = sugerirTipo(estado.datos);
     estado.tipo = estado.tipoSugerido.tipo;
+    estado.tipoManual = false;   // el técnico no ha cambiado el tipo a mano
+    estado.tipoCambiado = null;  // cambio automático después de leer los documentos
     $('tipo').value = estado.tipo;
     // las prácticas después del tipo: en Mantenimiento la licencia las escribe en un solo bloque
     iniciarPracticas(estado.datos);
@@ -235,10 +246,45 @@ async function cargar(archivos) {
   }
 }
 
+/**
+ * Solicitud escaneada: PDF sin texto (o con muy poco). Se prueban primero los que por el nombre parecen la solicitud
+ * (017Y-…, «solicitud») y se leen sus páginas con OCR. Sirve aunque el formato no sea exactamente el de GOB.EC: se usa
+ * lo que se reconozca y el técnico completa el resto (aviso para verificar todo contra el PDF).
+ */
+async function solicitudEscaneada(pdfs) {
+  const prioridad = f => (/017y-/i.test(f.name) ? 0 : /solicitud|formulario|request/i.test(f.name) ? 1 : 2);
+  const candidatos = [...pdfs].sort((a, b) => prioridad(a) - prioridad(b)).slice(0, 3);
+  for (const f of candidatos) {
+    let tarea;
+    try {
+      tarea = pdfjsLib.getDocument({ data: await leerBytes(f), verbosity: 0, disableFontFace: true });
+      const doc = await tarea.promise;
+      const partes = [];
+      for (let n = 1; n <= Math.min(doc.numPages, 8); n++) {
+        const pagina = await doc.getPage(n);
+        const t = await textoDePagina(pagina);
+        if (caracteresUtiles(t) >= MIN_CARACTERES) partes.push(t);
+        else {
+          mensaje('estado', `La solicitud «${f.name}» parece escaneada: leyendo la imagen de la página ${n} de ${doc.numPages}…`);
+          partes.push(`${t}\n${await ocrDePagina(pagina)}`);
+        }
+        pagina.cleanup();
+      }
+      const texto = partes.join('\n');
+      const d = extraerDeOcr(texto, f.name);
+      if (d.cedula || d.tipo_licencia || d.solicitud_no) {
+        d.ajustes = [...(d.ajustes || []), `La solicitud «${f.name}» es una imagen (escaneada): sus datos se leyeron con OCR y pueden tener errores o faltar. Verifique TODOS los campos contra el PDF («Revisar documento» en la sección Documentos).`];
+        return { datos: d, pdf: f, textoOcr: texto };
+      }
+    } catch { /* se prueba el siguiente */ } finally { tarea?.destroy(); }
+  }
+  return { datos: null, pdf: null, textoOcr: '' };
+}
+
 /** Mensaje de error comprensible; el de archivo no encontrado suele deberse a una ruta demasiado larga en Windows. */
 function mensajeError(e) {
   if (e?.name === 'NotFoundError' || e?.name === 'NotReadableError') {
-    return 'El navegador no pudo abrir el archivo. Suele pasar cuando la ruta de la carpeta es muy larga (Windows admite hasta 260 caracteres): mueva la carpeta del expediente a una ubicación más corta (por ejemplo, el Escritorio) y cárguela de nuevo.';
+    return 'El navegador no pudo abrir el archivo. Suele pasar cuando la ruta completa (carpetas + nombre del archivo) supera los 260 caracteres que admite Windows. Opciones: mueva la carpeta del expediente a una ubicación más corta (por ejemplo, el Escritorio o C:\\Expedientes), acorte los nombres de las carpetas, o comprímala en un .zip (clic derecho › Enviar a › Carpeta comprimida) y cargue el .zip.';
   }
   return e?.message || String(e);
 }
@@ -416,7 +462,14 @@ function crearCampo(k, cont, orig, { etiqueta, regla, opciones, compacto = false
 const etiquetaDe = k => ETIQUETAS[k] || k;
 
 // Largo máximo por campo (mapeo.json → max_caracteres): por encima, el texto no se puede leer en la licencia impresa.
-const maximoDe = k => MAPEO.tipos[estado.tipo]?.max_caracteres?.[k];
+// Solo se controla en los campos que se imprimen (hoja FORMATO; lo calcula construir.js → en_formato).
+const maximoDe = k => {
+  const mt = MAPEO.tipos[estado.tipo];
+  if (mt?.en_formato && !mt.en_formato.includes(k)) return undefined;
+  return mt?.max_caracteres?.[k];
+};
+// Campos cuyo exceso de largo NO impide generar: la licencia se genera y el técnico ajusta el campo a mano en Excel.
+const AJUSTE_MANUAL = new Set(['especialidad']);
 const PARTES_NOMBRE = new Set(['apellidos', 'nombres']);
 function errorLargo(k, v) {
   if (k === 'titulo' && !String(v ?? '').trim()) {
@@ -432,11 +485,14 @@ function errorLargo(k, v) {
   const max = maximoDe(k);
   if (!max || String(v).length <= max) return '';
   return k === 'especialidad'
-    ? `La especialidad se insertó automáticamente y el texto introducido por el solicitante es muy extenso (${String(v).length} caracteres; máximo ${max}). Se requiere que se verifique la cantidad de caracteres máximos para este campo.`
+    ? `La especialidad es muy extensa para la licencia (${String(v).length} caracteres; máximo ${max}). Se puede generar, pero luego hay que ajustar a mano en Excel las dimensiones de este campo (o abreviarla aquí).`
     : `${etiquetaDe(k)}: el texto es muy extenso para la licencia (${String(v).length} caracteres; máximo ${max}). Abrévielo.`;
 }
 /** Errores que impiden generar (en rojo). Los avisos naranjas no impiden nada. */
-const bloqueos = () => [...new Set((estado.visibles || []).map(k => errorLargo(k, estado.datos[k] ?? '')).filter(Boolean))];
+const bloqueos = () => [...new Set((estado.visibles || []).filter(k => !AJUSTE_MANUAL.has(k)).map(k => errorLargo(k, estado.datos[k] ?? '')).filter(Boolean))];
+/** Campos que exceden el largo pero dejan generar: [{campo, error}]. */
+const ajustesManuales = () => (estado.visibles || []).filter(k => AJUSTE_MANUAL.has(k))
+  .map(k => ({ campo: k, error: errorLargo(k, estado.datos[k] ?? '') })).filter(x => x.error);
 
 /** Botones con los títulos encontrados en la solicitud, para cambiar el elegido con un clic. */
 function sugerencias(caja, titulos) {
@@ -496,25 +552,62 @@ function tablaLista(nombre) {
 let idAsignada = 0;
 function iniciarPracticas(d) {
   const { asignadas, sinReconocer } = sugerirPracticas(CATALOGO, d);
-  d.practicas_asignadas = asignadas.flatMap(a => {
-    let destino = a.destino;
-    if (!destino && a.practica) { // práctica con técnicas de varias filas: la que corresponda a lo declarado
-      const filas = new Set(tecnicasDe(CATALOGO, a.practica).flatMap(r => destinosDe(r.destino)));
-      const pide = (a.origen || []).some(x => x.lista === 'equipos') ? ['gen'] : ['sel', 'abi'];
-      const ok = pide.filter(x => filas.has(x));
-      destino = ok.length === 2 ? 'sel+abi' : ok[0] || '';
-    }
-    // «Fuentes selladas y abiertas»: una entrada en cada fila
-    return (destino === 'sel+abi' ? ['sel', 'abi'] : [destino]).map(x => ({ ...a, destino: x, id: ++idAsignada }));
-  });
+  estado.practicasPorFormacion = null;
+  d.practicas_asignadas = conFila(asignadas.length ? asignadas : sugerenciaPorFormacion(d));
   d.practicas_sin_reconocer = sinReconocer;
   d.filas_licencia = {};
   recalcularFilas(d);
 }
+/** Fila de cada práctica sugerida (si el catálogo admite varias, la que corresponda a lo declarado). */
+function conFila(asignadas) {
+  return asignadas.flatMap(a => {
+    let destino = a.destino;
+    if (!destino && a.practica) { // práctica con técnicas de varias filas: la que corresponda a lo declarado
+      const filas = new Set(tecnicasDe(CATALOGO, a.practica).flatMap(r => destinosDe(r.destino)));
+      const pide = (a.origen || []).find(x => x.pide)?.pide || ((a.origen || []).some(x => x.lista === 'equipos') ? ['gen'] : ['sel', 'abi']);
+      const ok = pide.filter(x => filas.has(x));
+      destino = ok.includes('sel') && ok.includes('abi') && !ok.includes('gen') ? 'sel+abi' : ok[0] || '';
+    }
+    // «Fuentes selladas y abiertas»: una entrada en cada fila
+    return (destino === 'sel+abi' ? ['sel', 'abi'] : [destino]).map(x => ({ ...a, destino: x, id: ++idAsignada }));
+  });
+}
+/**
+ * La solicitud no declara prácticas reconocibles: se sugieren por la formación del solicitante (especialidad, títulos y,
+ * cuando ya se leyeron los documentos, la profesión de los documentos) y por las prácticas que nombran los correos.
+ */
+function sugerenciaPorFormacion(d) {
+  const formacion = [
+    ...(d.especialidad ? [{ texto: d.especialidad, etiqueta: `Especialidad: ${d.especialidad}` }] : []),
+    ...(d.titulos_cuarto_nivel || []).filter(t => t !== d.especialidad).map(t => ({ texto: t, etiqueta: `Título: ${t}` })),
+    ...[d.titulo, ...(d.titulos_tercer_nivel || [])].filter(Boolean).filter((t, i, l) => l.indexOf(t) === i).map(t => ({ texto: t, etiqueta: `Profesión: ${t}` })),
+  ];
+  const correos = (estado.documentos || []).filter(x => !['foto', 'solicitud'].includes(x.tipo) && x.texto)
+    .map(c => ({ texto: c.texto, etiqueta: `${c.tipo === 'correo' ? 'Correo' : 'Documento'} «${c.nombre}»`, fuentes: /\b(Cs|Co|Am|Ir|Sr|Kr|Ra|Se|Tc|I|F|Ga|Lu|Y|Ni|Cf)\s*-\s*\d{1,3}\b/.test(c.texto || '') }));
+  const res = sugerirPorFormacion(CATALOGO, formacion, correos);
+  estado.practicasPorFormacion = res.length ? res.map(a => `${a.practica} (${a.origen.map(o => o.etiqueta).join('; ')})`) : null;
+  return res;
+}
+/** Después de leer los documentos: si sigue sin prácticas y el técnico no agregó ninguna, se vuelve a sugerir con lo leído. */
+function practicasConDocumentos() {
+  const d = estado.datos;
+  if ((d.practicas_asignadas || []).length || (estado.original?.practicas_asignadas || []).length) return;
+  const nuevas = conFila(sugerenciaPorFormacion(d));
+  if (!nuevas.length) return;
+  d.practicas_asignadas = nuevas;
+  recalcularFilas(d);
+  estado.original.practicas_asignadas = structuredClone(d.practicas_asignadas);
+  estado.original.filas_licencia = structuredClone(d.filas_licencia);
+  redibujarPracticas?.();
+  dibujarListaControl();
+}
 
 /** Valores de cada fila: los del catálogo, salvo lo que el técnico haya escrito a mano. */
+/** Celda de la licencia impresa donde va un campo (tamaño y fuente; ver construir.js). */
+const celdaDe = k => MAPEO.tipos[estado.tipo]?.celdas_formato?.[k];
 function recalcularFilas(d) {
-  const def = valoresPorDefecto(agrupar(CATALOGO, d.practicas_asignadas), estado.tipo);
+  const cabe = (f, texto) => { const r = cabeEnCelda(texto, celdaDe(`${f}_practica`)); return !r || r.cabe; };
+  const def = valoresPorDefecto(agrupar(CATALOGO, d.practicas_asignadas), estado.tipo, { cabe });
   for (const [f, valores] of Object.entries(def)) {
     const cur = d.filas_licencia[f] = d.filas_licencia[f] || {};
     const ant = cur._def || {};
@@ -534,6 +627,7 @@ function avisosPracticas(filasVis) {
   const d = estado.datos, res = [];
   const asignadas = d.practicas_asignadas || [];
   for (const e of d.practicas_sin_reconocer || []) res.push(`no se reconoció en el catálogo «${e}»: asígnelo a mano si corresponde.`);
+  if (estado.practicasPorFormacion && asignadas.length) res.push(`la solicitud no declara prácticas reconocibles: se sugirió por la formación del solicitante o por lo que dicen sus documentos: ${estado.practicasPorFormacion.join(' · ')}. Verifique.`);
   if (!asignadas.length) res.push('no hay prácticas asignadas: las filas de prácticas quedarán como en la plantilla (XXXXXXXX). Agréguelas si corresponde.');
   for (const a of asignadas) {
     if (!a.practica) { res.push('hay una línea sin práctica elegida: elíjala en el menú o quítela.'); continue; }
@@ -550,6 +644,13 @@ function avisosPracticas(filasVis) {
     if (!filasVis.has(f) || !fila?.practica) continue;
     // radioisótopos/actividades: uno por práctica; kV y mA: un solo valor (el mayor), salvo en Mantenimiento (un bloque)
     const n = estado.tipo === '4' ? 1 : new Set(asignadas.filter(a => a.destino === f && a.practica).map(a => a.practica)).size;
+    // ¿cabe el texto de la práctica en su celda del formato?
+    const r = cabeEnCelda(fila.practica, celdaDe(`${f}_practica`));
+    if (r && !r.cabe) {
+      res.push(`${FILAS[f]}: el texto de la práctica ocupa unas ${r.lineas} líneas y en el formato caben unas ${r.caben}. `
+        + (estado.tipo === '4' ? 'Ya se usan las abreviaturas de las prácticas: revise la vista previa y, si hace falta, ajuste la celda en Excel.'
+          : 'Puede quitar la técnica de alguna práctica (casillas «Técnica en la licencia») o ajustar la celda en Excel.'));
+    }
     for (const c of CAMPOS_FILA[f].slice(1)) {
       const v = String(fila[c] ?? '').trim();
       if (!v) res.push(`${FILAS[f]}: falta «${ROTULOS_FILA[c]}» (el catálogo aún no tiene el valor): escríbalo.`);
@@ -644,7 +745,15 @@ function contenidoPracticas(filasVis, cambio) {
       return el('li', {}, el('b', {}, `${p.practica}: `), `catálogo ${[...new Set(vals)].join(' · ') || 'sin valores todavía'}`,
         declarados.length ? ` — declarado por el solicitante: ${[...new Set(declarados)].join(' · ')}` : '');
     });
-    bloques.push(el('div', { class: 'fila-licencia' },
+    // técnica en la licencia: el técnico puede quitarla si el texto no alcanza en el formato (la técnica sigue asignada)
+    const conTecnica = f === 'todas' || estado.tipo === '4' ? [] : ps.filter(p => llevaTecnica(p.practica) && p.tecnicas.some(t => norm(t) !== norm(p.practica)));
+    const casillas = conTecnica.length ? el('div', { class: 'tecnica-licencia' }, el('span', { class: 'ayuda-campo' }, 'Técnica en la licencia:'),
+      ...conTecnica.map(p => el('label', { class: 'casilla' },
+        el('input', { type: 'checkbox', ...(p.ocultarTecnica ? {} : { checked: '' }), onchange: e => {
+          for (const a of asignadas) if (a.practica === p.practica && destinosDe(a.destino).includes(f)) a.sinTecnica = !e.target.checked;
+          cambio();
+        } }), ` ${p.practica}`))) : null;
+    bloques.push(el('div', { class: 'fila-licencia', 'data-fila': f },
       el('h5', {}, f === 'todas' ? 'Práctica(s) de la licencia' : FILAS[f]),
       entradas.length ? el('table', { class: 'asignadas' },
         el('thead', {}, el('tr', {}, ...['Práctica', 'Técnica', 'Cat.', 'Origen', ''].map(t => el('th', {}, t)))),
@@ -654,6 +763,7 @@ function contenidoPracticas(filasVis, cambio) {
       textoLicencia
         ? el('p', { class: 'texto-licencia' }, el('span', {}, 'En la licencia: '), el('b', {}, textoLicencia.split('\n').join(' · ')))
         : el('p', { class: 'ayuda-campo' }, 'Sin prácticas: esta fila queda como XXXXXXXX.'),
+      textoLicencia ? casillas : null,
       campos.length && textoLicencia ? el('div', { class: 'grilla-campos' }, ...campos.map(c => {
         const caja = crearCampo(c, cur, cur._def || {}, { etiqueta: ROTULOS_FILA[c], regla: reglaFila(f, c), multilinea: Math.max(lineasDe(cur[c]), ps.length || 1),
           aviso: v => (!v.trim() ? 'Falta el valor máximo de la práctica: escríbalo.' : '') });
@@ -671,7 +781,7 @@ function contenidoPracticas(filasVis, cambio) {
   res.push(el('h4', {}, 'Así quedará en la licencia'),
     el('p', { class: 'nota-campo' }, el('b', {}, 'Nota: '), 'el sistema sugiere las prácticas según lo declarado. Verifique qué solicita realmente el usuario y elija en los menús la práctica y la técnica del catálogo oficial.'),
     el('p', { class: 'ayuda-campo' }, conValores
-      ? 'Radiodiagnóstico y radiología intervencionista van sin técnica; las demás prácticas llevan debajo su técnica entre paréntesis. Con varias prácticas en una fila, kV y mA llevan el mayor valor. Los valores máximos salen del catálogo; puede corregirlos y «↻» vuelve al valor del catálogo.'
+      ? 'Radiodiagnóstico y radiología intervencionista van sin técnica; las demás prácticas llevan debajo su técnica entre paréntesis (si no alcanza el espacio, puede quitarla con «Técnica en la licencia»). Con varias prácticas en una fila, kV y mA llevan el mayor valor. Los valores máximos salen del catálogo; puede corregirlos y «↻» vuelve al valor del catálogo.'
       : 'Esta licencia lleva solo el nombre de la práctica (sin técnica ni valores de energía, corriente o actividad).'),
     ...bloques,
     otras.length ? el('ul', { class: 'referencias' }, ...otras) : null,
@@ -778,8 +888,53 @@ async function aPng(lienzo) {
   return leerBytes(blob);
 }
 
-/** Texto de un archivo: {texto, lectura: 'texto'|'imagen'|'texto+imagen'|'foto'|'error'} */
-async function leerDocumento(f, avance) {
+/**
+ * Escala para el OCR: el lado largo a unos 2000 px (se AMPLÍAN las imágenes pequeñas, hasta 3 veces: el OCR lee mal las
+ * letras pequeñas). Las tiras (p. ej. una franja con la fecha) se amplían más para que el texto tenga altura suficiente.
+ */
+function escalaOcr(ancho, alto) {
+  const largo = Math.max(ancho, alto), corto = Math.max(1, Math.min(ancho, alto));
+  const tira = largo / corto > 4;
+  return Math.min(3, (tira ? 3200 : LADO_OCR) / largo, Math.sqrt(16e6 / (ancho * alto)));
+}
+/** Escala de grises y contraste (niveles automáticos): ayuda con escaneos claros, sellos y fondos de color. */
+function prepararParaOcr(lienzo) {
+  const ctx = lienzo.getContext('2d', { willReadFrequently: true });
+  const im = ctx.getImageData(0, 0, lienzo.width, lienzo.height), d = im.data;
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < d.length; i += 4) { const y = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000 | 0; d[i] = y; hist[y]++; }
+  const total = d.length / 4;
+  let bajo = 0, alto = 255;
+  for (let a = 0, v = 0; v < 256; v++) { a += hist[v]; if (a > total * 0.01) { bajo = v; break; } }
+  for (let a = 0, v = 255; v >= 0; v--) { a += hist[v]; if (a > total * 0.05) { alto = v; break; } }
+  const rango = Math.max(40, alto - bajo);
+  for (let i = 0; i < d.length; i += 4) {
+    const y = Math.max(0, Math.min(255, ((d[i] - bajo) * 255) / rango));
+    d[i] = d[i + 1] = d[i + 2] = y;
+  }
+  ctx.putImageData(im, 0, 0);
+}
+async function ocrDeLienzo(c) {
+  prepararParaOcr(c);
+  return leerImagen(await aPng(c));
+}
+/** Dibuja una página del PDF y la lee con OCR. */
+async function ocrDePagina(pagina) {
+  const v1 = pagina.getViewport({ scale: 1 });
+  const vp = pagina.getViewport({ scale: escalaOcr(v1.width, v1.height) });
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  await pagina.render({ canvasContext: ctx, viewport: vp }).promise;
+  return ocrDeLienzo(c);
+}
+
+/**
+ * Texto de un archivo: {texto, lectura: 'texto'|'imagen'|'texto+imagen'|'foto'|'error'}.
+ * forzarOcr: lee también con OCR las páginas que tienen texto (p. ej. la fecha está en una imagen dentro del PDF).
+ */
+async function leerDocumento(f, avance, forzarOcr = false) {
   if (EXT_IMAGEN.test(f.name)) {
     if (/foto/i.test(f.name)) return { texto: '', lectura: 'foto' };
     avance('leyendo la imagen');
@@ -788,16 +943,17 @@ async function leerDocumento(f, avance) {
       const img = new Image();
       img.src = url;
       await img.decode();
-      const esc = Math.min(1, LADO_OCR / Math.max(img.naturalWidth, img.naturalHeight));
+      const esc = escalaOcr(img.naturalWidth, img.naturalHeight);
       const c = document.createElement('canvas');
       c.width = Math.round(img.naturalWidth * esc); c.height = Math.round(img.naturalHeight * esc);
       const ctx = c.getContext('2d');
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(img, 0, 0, c.width, c.height);
-      return { texto: await leerImagen(await aPng(c)), lectura: 'imagen' };
+      return { texto: await ocrDeLienzo(c), lectura: 'imagen' };
     } finally { URL.revokeObjectURL(url); }
   }
-  const tarea = pdfjsLib.getDocument({ data: await leerBytes(f), verbosity: 0 });
+  const tarea = pdfjsLib.getDocument({ data: await leerBytes(f), verbosity: 0, disableFontFace: true });
   const doc = await tarea.promise;
   try {
     const partes = [];
@@ -810,19 +966,13 @@ async function leerDocumento(f, avance) {
         const x = await titulosDeTabla(pagina);
         titulosTabla.tercer.push(...x.tercer); titulosTabla.cuarto.push(...x.cuarto);
       }
-      if (caracteresUtiles(t) >= MIN_CARACTERES) conTexto++;
-      else if (ocr < PAGINAS_OCR) {
+      const util = caracteresUtiles(t) >= MIN_CARACTERES;
+      if (util) conTexto++;
+      if ((!util || forzarOcr) && ocr < PAGINAS_OCR) {
         // página escaneada o con el contenido en una imagen: se dibuja y se lee con OCR
         ocr++;
         avance(`leyendo la imagen de la página ${n}`);
-        const v1 = pagina.getViewport({ scale: 1 });
-        const vp = pagina.getViewport({ scale: Math.min(3, LADO_OCR / Math.max(v1.width, v1.height)) });
-        const c = document.createElement('canvas');
-        c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
-        const ctx = c.getContext('2d');
-        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-        await pagina.render({ canvasContext: ctx, viewport: vp }).promise;
-        t = `${t}\n${await leerImagen(await aPng(c))}`;
+        t = `${t}\n${await ocrDePagina(pagina)}`;
       }
       partes.push(t);
       pagina.cleanup();
@@ -835,6 +985,7 @@ async function analizarDocumentos(archivos) {
   const yo = ++turnoDocs;
   estado.documentos = [];
   estado.docsListo = false;
+  $('bloqueOrdenado').classList.add('oculto');
   dibujarDocumentos();
   for (const [i, f] of archivos.entries()) {
     if (yo !== turnoDocs) return;
@@ -846,7 +997,17 @@ async function analizarDocumentos(archivos) {
       leido = { texto: '', lectura: 'error', error: mensajeError(e) };
     }
     if (yo !== turnoDocs) return;
-    const doc = analizarDocumento({ nombre, texto: leido.texto, lectura: leido.lectura }, estado.datos);
+    let doc = analizarDocumento({ nombre, texto: leido.texto, lectura: leido.lectura }, estado.datos);
+    // PDF con texto pero sin fecha reconocida: la fecha suele estar en una imagen (franja, sello, escaneo pegado): OCR
+    if (leido.lectura === 'texto' && !doc.emision && /\.pdf$/i.test(f.name) && (doc.tipo in VIGENCIA_MESES || doc.tipo === 'capacitacion')) {
+      avance('buscando la fecha en las imágenes');
+      try {
+        const otra = await leerDocumento(f, avance, true);
+        if (yo !== turnoDocs) return;
+        const doc2 = analizarDocumento({ nombre, texto: otra.texto, lectura: otra.lectura }, estado.datos);
+        if (doc2.emision) { doc = doc2; leido = { ...leido, texto: otra.texto, lectura: otra.lectura }; }
+      } catch { /* se queda con lo leído */ }
+    }
     if (leido.lectura === 'foto') doc.tipo = 'foto';
     doc.id = i + 1;
     Object.defineProperty(doc, 'archivo', { value: f }); // para «Revisar documento» (no se copia con el resto)
@@ -857,8 +1018,19 @@ async function analizarDocumentos(archivos) {
     dibujarDocumentos();
   }
   estado.docsListo = true;
+  $('bloqueOrdenado').classList.remove('oculto');
   profesionDeDocumentos();
+  practicasConDocumentos();
   estado.tipoSugerido = sugerirTipo(estado.datos, estado.documentos);
+  // con todo el expediente leído el tipo sugerido puede cambiar: se aplica si el técnico no eligió el tipo a mano
+  // (decisión tentativa 2026-12-16: se puede revertir y dejar solo el aviso)
+  if (!estado.tipoManual && estado.tipoSugerido.tipo !== estado.tipo) {
+    estado.tipoCambiado = { de: estado.tipo, a: estado.tipoSugerido.tipo };
+    estado.tipo = estado.tipoSugerido.tipo;
+    $('tipo').value = estado.tipo;
+    recalcularFilas(estado.datos);
+    dibujarCampos();
+  }
   if (estado.documentos.some(x => x.tipo === 'correo')) redibujarPracticas?.();
   const n = estado.documentos.length;
   mensaje('estadoDocs', n ? `Se revisaron ${n} documento(s). Verifique el tipo y la fecha de cada uno: puede corregirlos.` : 'El expediente no trae otros documentos además de la solicitud y la foto.', 'ok');
@@ -1017,6 +1189,11 @@ const LUGAR_AVISO = [
   [/^Documentos: todavía/, () => $('documentos')],
   [/^Documentos: .*?«([^»]+)»/, m => filaDoc(m[1]) || $('listaControl')],
   [/^Documentos: /, () => $('listaControl')],
+  [/^La solicitud «/, () => document.querySelector('.fila-solicitud') || $('listaControl')],
+  [/^Prácticas: ([^:]+): el texto de la práctica/, m => { // no cabe en la celda: las casillas de técnica de esa fila
+    const f = Object.keys(FILAS).find(x => FILAS[x] === m[1]);
+    return f ? document.querySelector(`.practicas .fila-licencia[data-fila="${f}"] .texto-licencia`) : null;
+  }],
   [/^Prácticas: ([^:]+): .*?«([^»]+)»/, m => { // el valor de una fila: «Equipos generadores de radiación: falta «mA máximo»»
     const f = Object.keys(FILAS).find(x => FILAS[x] === m[1]), c = Object.keys(ROTULOS_FILA).find(x => ROTULOS_FILA[x] === m[2]);
     return f && c ? document.querySelector(`.practicas [data-fila="${f}"] [data-campo="${c}"]`) : null;
@@ -1109,7 +1286,7 @@ async function dibujarVisor() {
       } finally { URL.revokeObjectURL(url); }
       return;
     }
-    const tarea = pdfjsLib.getDocument({ data: await leerBytes(f), verbosity: 0 });
+    const tarea = pdfjsLib.getDocument({ data: await leerBytes(f), verbosity: 0, disableFontFace: true });
     try {
       const pdf = await tarea.promise;
       const n = Math.min(pdf.numPages, 30);
@@ -1142,16 +1319,41 @@ async function actualizarVistaPrevia(nombre, mt, escrituras, yo) {
     if (yo !== turno) return;
     caja.replaceChildren(pagina);
     pagina._ajustar();
+    ajustarEscalaPrevia.k = 0;
     ajustarEscalaPrevia();
   } catch (e) {
     caja.replaceChildren(el('p', { class: 'vacia' }, `No se pudo dibujar la vista previa: ${e.message}`));
   }
 }
-/** La página (A4 en puntos) se reduce para caber a lo ancho de la columna. */
+/** Ancho de una barra de desplazamiento clásica (0 si el sistema usa barras superpuestas, p. ej. macOS). */
+let anchoBarra = null;
+function barraDesplazamiento() {
+  if (anchoBarra === null) {
+    const d = el('div', { style: 'position:absolute;top:-999px;width:100px;height:100px;overflow:scroll' });
+    document.body.append(d);
+    anchoBarra = d.offsetWidth - d.clientWidth;
+    d.remove();
+  }
+  return anchoBarra;
+}
+/**
+ * La página (A4 en puntos) se reduce para caber a lo ancho de la columna. El ancho disponible se calcula como si la
+ * columna tuviera SIEMPRE barra de desplazamiento: si no, al aparecer la barra la vista se achica, la barra desaparece,
+ * la vista crece y vuelve a aparecer… (parpadeo).
+ */
 function ajustarEscalaPrevia() {
-  const pagina = $('vistaPrevia').firstElementChild, marco = $('vpMarco');
+  const pagina = $('vistaPrevia').firstElementChild, marco = $('vpMarco'), col = $('columnaDerecha');
+  // (con «Ampliar» la barra es la del recuadro ampliado)
   if (!pagina?.classList.contains('vp-pagina')) { $('vistaPrevia').style.transform = ''; marco.style.height = ''; return; }
-  const k = Math.min(1.5, (marco.clientWidth - 2) / pagina.offsetWidth);
+  const caja = $('vistaPreviaCaja');
+  const contenedor = caja.classList.contains('ampliada') ? caja : col; // el que tiene la barra de desplazamiento
+  const desplaza = getComputedStyle(contenedor).overflowY !== 'visible';
+  const estilo = getComputedStyle(contenedor);
+  const barraActual = desplaza ? contenedor.offsetWidth - contenedor.clientWidth - parseFloat(estilo.borderLeftWidth) - parseFloat(estilo.borderRightWidth) : 0;
+  const ancho = marco.clientWidth + (desplaza ? barraActual - barraDesplazamiento() : 0);
+  const k = Math.max(0.1, Math.min(1.5, (ancho - 2) / pagina.offsetWidth));
+  if (Math.abs(k - (ajustarEscalaPrevia.k || 0)) < 0.002 && marco.style.height) return; // sin cambios: no tocar (evita ciclos)
+  ajustarEscalaPrevia.k = k;
   $('vistaPrevia').style.transform = `scale(${k})`;
   marco.style.height = `${pagina.offsetHeight * k + 2}px`;
 }
@@ -1164,15 +1366,17 @@ async function actualizar() {
   const tipo = estado.tipo, mt = MAPEO.tipos[tipo], ofi = oficina();
   const sug = estado.tipoSugerido;
   if (sug && sug.tipo !== tipo) avisos.push(`Tipo de licencia: el sistema sugiere «${NOMBRES_TIPO[sug.tipo]}» (${sug.razones.join('; ')}), pero se eligió «${NOMBRES_TIPO[tipo]}». Verifique.`);
+  if (estado.tipoCambiado) avisos.push(`Tipo de licencia: después de leer los documentos se cambió de «${NOMBRES_TIPO[estado.tipoCambiado.de]}» a «${NOMBRES_TIPO[estado.tipoCambiado.a]}» (${sug.razones.join('; ')}). Verifique; puede cambiarlo en el menú.`);
   if (!estado.tipoDetectado) avisos.push('No se pudo reconocer el tipo de licencia en el PDF: verifique el tipo elegido.');
   if (usaInstituciones()) for (const doc of estado.documentos || []) {
     const e = doc.tipo === 'laboral' ? empleadorEnDoc(doc) : null;
     if (e && !e.declarada) avisos.push(`Lugar de trabajo: el certificado laboral «${doc.nombre}» es de «${e.nombre}», que no está entre las instituciones de la solicitud. Si corresponde, agréguelo (sección Documentos).`);
   }
   const fir = firmantesActuales();
-  if (fir && !fir.elaborado.trim()) avisos.push('Paso 1: no indicó quién realiza la licencia; se conservan el nombre y las siglas de la plantilla.');
+  if (fir && !fir.elaborado.trim()) avisos.push('Paso 1: no indicó quién realiza la licencia: el nombre y sus siglas quedarán vacíos.');
   if (fir && fir.elaborado.trim() && !fir.elabIniciales.trim()) avisos.push('Paso 1: faltan las siglas de quien realiza la licencia.');
-  if (fir && !fir.responsable.trim()) avisos.push('Paso 1: no indicó el responsable de la oficina técnica; se conserva el de la plantilla.');
+  if (fir && !fir.responsable.trim()) avisos.push(`Paso 1: no indicó el responsable de la oficina técnica; se usará el de ${fir.oficina}: ${MAPEO.oficinas?.[fir.oficina]?.responsable || '(ninguno)'}.`);
+  avisos.push(...ajustesManuales().map(x => x.error));
   $('tipoAyuda').replaceChildren(...(sug ? [el('b', {}, `Sugerido: ${NOMBRES_TIPO[sug.tipo]}`), ` — ${sug.razones.join('; ')}.`,
     estado.datos.tipo_licencia ? ` En GOB.EC eligió: «${estado.datos.tipo_licencia}».` : ''] : []));
   const llevaValores = estado.filasVisibles?.has('gen'); // Especialista: la licencia no imprime kV ni mA
@@ -1194,7 +1398,7 @@ async function actualizar() {
       textoPlantilla = `Plantilla: ${nombre}`;
       const hoja = await hojaDatos(nombre, mt);
       const plan = planificar(hoja, mt, v);
-      escrituras = [...plan.escrituras, ...planFirmantes(hoja, parseInt(mt.fila_datos, 10), firmantesActuales())];
+      escrituras = [...plan.escrituras, ...planFirmantes(hoja, parseInt(mt.fila_datos, 10), firmantesActuales(), MAPEO)];
       avisos.push(...plan.avisos);
       habilitar = true;
     } catch (e) {
@@ -1234,33 +1438,33 @@ function inicialesDe(nombre) {
     .filter(w => w && !TITULOS_NOMBRE.has(w.toLowerCase())).map(w => w[0]).join('').toLocaleUpperCase('es');
 }
 const leerJson = k => { try { return JSON.parse(leerPreferencia(k) || 'null'); } catch { return null; } };
-let firmantesPlantilla = {};
+const datosOficina = ofi => MAPEO.oficinas?.[ofi] || {};
 function firmantesActuales() {
   if (!oficina()) return null;
-  return { responsable: $('respNombre').value, respIniciales: $('respIniciales').value, elaborado: $('elabNombre').value, elabIniciales: $('elabIniciales').value };
+  return { oficina: oficina(), responsable: $('respNombre').value, respIniciales: $('respIniciales').value, elaborado: $('elabNombre').value, elabIniciales: $('elabIniciales').value };
 }
 async function mostrarFirmantes() {
   const ofi = oficina();
   $('firmantes').classList.toggle('oculto', !ofi);
   if (!ofi) return;
-  try {
-    const mt = MAPEO.tipos['1'];
-    firmantesPlantilla = firmantesDePlantilla(await hojaDatos(buscarPlantilla(NOMBRES_PLANTILLAS, mt, ofi), mt), parseInt(mt.fila_datos, 10));
-  } catch { firmantesPlantilla = {}; }
-  const resp = leerJson(`responsable:${ofi}`) || { nombre: firmantesPlantilla.responsable || '', iniciales: firmantesPlantilla.respIniciales || '' };
+  const o = datosOficina(ofi);
+  // responsable: el de la oficina (mapeo.json → oficinas), salvo que el técnico lo haya cambiado en este navegador
+  const resp = leerJson(`responsable:${ofi}`) || { nombre: o.responsable || '', iniciales: o.iniciales || '' };
   const elab = leerJson('elaborado') || { nombre: '', iniciales: '' };
   $('respNombre').value = resp.nombre; $('respIniciales').value = resp.iniciales;
   $('elabNombre').value = elab.nombre; $('elabIniciales').value = elab.iniciales;
   for (const [nom, ini] of [['respNombre', 'respIniciales'], ['elabNombre', 'elabIniciales']]) $(ini).dataset.manual = $(ini).value && $(ini).value !== inicialesDe($(nom).value) ? '1' : '';
-  $('respAyuda').textContent = firmantesPlantilla.responsable ? `En la plantilla de ${ofi}: ${firmantesPlantilla.responsable} (${firmantesPlantilla.respIniciales || 'sin siglas'}).` : '';
+  $('respAyuda').textContent = o.responsable ? `Responsable de ${ofi}${o.ciudad ? ` (${o.ciudad})` : ''}: ${o.responsable} (${o.iniciales || 'sin siglas'}).` : '';
   refrescarFirmantes();
 }
 function refrescarFirmantes() {
   const f = firmantesActuales();
   if (!f) return;
   const ini = x => String(x || '').toLocaleUpperCase('es').replace(/[^A-ZÁÉÍÓÚÑ]/g, '');
-  $('siglasVista').textContent = `${ini(f.elabIniciales) || firmantesPlantilla.elabIniciales || ''}/${ini(f.respIniciales) || firmantesPlantilla.respIniciales || ''}/…`;
-  $('elabAyuda').textContent = f.elaborado.trim() ? '' : 'Escriba su nombre y sus siglas: si lo deja vacío se conservan los de la plantilla.';
+  const o = datosOficina(f.oficina);
+  const resp = f.responsable.trim() ? ini(f.respIniciales) : ini(o.iniciales);
+  $('siglasVista').textContent = `${f.elaborado.trim() ? ini(f.elabIniciales) : ''}/${resp}/${MAPEO.siglas_direccion || '…'}`;
+  $('elabAyuda').textContent = f.elaborado.trim() ? '' : 'Escriba su nombre y sus siglas: si lo deja vacío, el nombre y las siglas de quien elabora quedarán vacíos.';
 }
 function iniciarFirmantes() {
   const pares = [['respNombre', 'respIniciales'], ['elabNombre', 'elabIniciales']];
@@ -1288,6 +1492,8 @@ async function generar() {
   const ofi = oficina();
   if (!ofi) { mensaje('estadoGenerar', 'Elija la oficina técnica en el paso 1.', 'error'); return; }
   if (bloqueos().length) { actualizar(); return; }
+  const ajustes = ajustesManuales();
+  if (ajustes.length && !(await confirmarAjustes(ajustes.map(x => etiquetaDe(x.campo))))) return;
   boton.disabled = true;
   mensaje('estadoGenerar', 'Generando la licencia…');
   try {
@@ -1313,14 +1519,77 @@ async function generar() {
   }
 }
 
-function descargar(bytes, nombre) {
-  const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+/** Mensaje emergente antes de generar cuando un campo excede su largo pero se deja generar. */
+function confirmarAjustes(campos) {
+  return new Promise(resolver => {
+    const caja = $('ajusteManual');
+    $('ajusteCampos').textContent = campos.map(c => c.toLocaleUpperCase('es')).join(', ');
+    $('ajusteEtiqueta').textContent = campos.length > 1 ? 'de los siguientes campos' : 'del siguiente campo';
+    caja.classList.remove('oculto');
+    document.body.classList.add('con-visor');
+    const antes = document.activeElement;
+    const cerrar = ok => {
+      caja.classList.add('oculto');
+      document.body.classList.remove('con-visor');
+      $('ajusteAceptar').removeEventListener('click', aceptar);
+      document.removeEventListener('keydown', tecla, true);
+      antes?.focus?.();
+      resolver(ok);
+    };
+    const aceptar = () => cerrar(true);
+    const tecla = e => { if (e.key === 'Escape') { e.stopPropagation(); cerrar(false); } };
+    $('ajusteAceptar').addEventListener('click', aceptar);
+    document.addEventListener('keydown', tecla, true);
+    $('ajusteAceptar').focus();
+  });
+}
+
+function descargar(bytes, nombre, tipo = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
+  const blob = new Blob([bytes], { type: tipo });
   const url = URL.createObjectURL(blob);
   const a = el('a', { href: url, download: nombre });
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Archivos del expediente con el tipo de documento que quedó (el técnico lo puede corregir en la tabla). */
+function archivosDelExpediente() {
+  const lista = [];
+  if (estado.archivoSolicitud) lista.push({ archivo: estado.archivoSolicitud, tipo: 'solicitud' });
+  for (const doc of estado.documentos || []) if (doc.archivo) lista.push({ archivo: doc.archivo, tipo: doc.tipo || 'otro', texto: doc.texto });
+  if (estado.archivoFoto && !lista.some(x => x.archivo === estado.archivoFoto)) lista.push({ archivo: estado.archivoFoto, tipo: 'foto' });
+  for (const f of estado.sinAbrir || []) lista.push({ archivo: f, tipo: 'otro' });
+  return lista.map(x => ({ ...x, nombre: x.archivo.name }));
+}
+
+/** Experimento: .zip con los archivos renombrados y numerados (ver ordenado.js). */
+async function descargarOrdenado() {
+  const boton = $('descargarOrdenado');
+  boton.disabled = true;
+  try {
+    const d = estado.datos || {};
+    const plan = planOrdenado(archivosDelExpediente(), d);
+    const carpeta = carpetaExpediente(d);
+    const zip = new JSZip();
+    const faltan = []; // archivos que el navegador no pudo leer (p. ej. ruta de más de 260 caracteres)
+    for (const e of plan) {
+      let bytes;
+      try { bytes = await leerBytes(e.archivo); } catch { faltan.push(rutaDe(e.archivo)); continue; }
+      zip.file(`${carpeta}/${e.nuevo}`, bytes, { date: e.archivo.lastModified ? new Date(e.archivo.lastModified) : new Date() });
+    }
+    const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+    descargar(bytes, `${carpeta}.zip`, 'application/zip');
+    const renombrados = plan.filter(e => !e.conserva && !faltan.includes(rutaDe(e.archivo))).length;
+    const total = plan.length - faltan.length;
+    if (faltan.length) mensaje('estadoDocs', `Expediente ordenado descargado con ${total} archivo(s) (${renombrados} renombrado(s)), pero FALTAN ${faltan.length} que el navegador no pudo leer: ${faltan.map(f => `«${f}»`).join(', ')}. Suele ser una ruta de más de 260 caracteres: acorte los nombres o mueva la carpeta y vuelva a cargarla.`, 'error');
+    else mensaje('estadoDocs', `Expediente ordenado descargado: ${total} archivo(s), ${renombrados} renombrado(s).`, 'ok');
+  } catch (e) {
+    mensaje('estadoDocs', `No se pudo armar el expediente ordenado: ${mensajeError(e)}`, 'error');
+  } finally {
+    boton.disabled = false;
+  }
 }
 
 // ----------------------------------------------------------------------------- eventos
@@ -1339,11 +1608,19 @@ function iniciar() {
   $('panelToggle').addEventListener('click', () => { const v = !$('panelAvisos').classList.contains('minimizado'); plegar(v); guardarPreferencia('avisosPlegados', v ? '1' : '0'); });
   mostrarFirmantes();
   // vista previa: se ajusta al ancho de la columna; «Ampliar» la muestra grande sobre la página
-  new ResizeObserver(() => ajustarEscalaPrevia()).observe($('vpMarco'));
+  // solo cuando cambia el ancho (cambiar la altura del marco también avisa al observador)
+  let anchoMarco = 0;
+  new ResizeObserver(() => {
+    const w = $('vpMarco').clientWidth;
+    if (w === anchoMarco) return;
+    anchoMarco = w;
+    requestAnimationFrame(ajustarEscalaPrevia);
+  }).observe($('vpMarco'));
   const ampliar = v => {
     $('vistaPreviaCaja').classList.toggle('ampliada', v);
     $('vpAmpliar').textContent = v ? 'Cerrar' : 'Ampliar';
     $('vpAmpliar').setAttribute('aria-expanded', String(v));
+    ajustarEscalaPrevia.k = 0;
     ajustarEscalaPrevia();
   };
   // visor de documentos
@@ -1356,7 +1633,16 @@ function iniciar() {
   window.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarVisor(); });
   $('vpAmpliar').addEventListener('click', () => ampliar(!$('vistaPreviaCaja').classList.contains('ampliada')));
   window.addEventListener('keydown', e => { if (e.key === 'Escape' && $('vistaPreviaCaja').classList.contains('ampliada')) ampliar(false); });
-  $('tipo').addEventListener('change', () => { estado.tipo = $('tipo').value; if (estado.datos) recalcularFilas(estado.datos); dibujarCampos(); actualizar(); });
+  // clic (o Enter) en la licencia de la vista previa: se abre grande, sin buscar el botón «Ampliar»
+  const marcoPrevia = $('vpMarco');
+  marcoPrevia.setAttribute('tabindex', '0');
+  marcoPrevia.setAttribute('role', 'button');
+  marcoPrevia.setAttribute('aria-label', 'Ver la licencia en grande');
+  marcoPrevia.title = 'Clic para ver la licencia en grande';
+  const abrirPrevia = () => { if (!$('vistaPreviaCaja').classList.contains('ampliada') && $('vistaPrevia').querySelector('.vp-pagina')) ampliar(true); };
+  marcoPrevia.addEventListener('click', abrirPrevia);
+  marcoPrevia.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirPrevia(); } });
+  $('tipo').addEventListener('change', () => { estado.tipo = $('tipo').value; estado.tipoManual = true; estado.tipoCambiado = null; if (estado.datos) recalcularFilas(estado.datos); dibujarCampos(); actualizar(); });
 
   const zona = $('zona');
   // Evita que el navegador abra el archivo si se suelta fuera de la zona
@@ -1382,6 +1668,7 @@ function iniciar() {
   });
   $('quitarFoto').addEventListener('click', async () => { estado.imagenes = []; await ponerFoto(null); actualizar(); });
   $('generar').addEventListener('click', generar);
+  $('descargarOrdenado').addEventListener('click', descargarOrdenado);
 }
 
 iniciar();

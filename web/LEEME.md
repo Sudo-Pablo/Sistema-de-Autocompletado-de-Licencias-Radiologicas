@@ -5,7 +5,11 @@ licencia nunca salen del computador del técnico. La página tiene bloqueado el 
 (Content-Security-Policy). Funciona en Edge, Chrome, Firefox y Safari (Mac).
 
 El llenado es igual al de la aplicación de escritorio en Python: se comprobó con 26 expedientes reales y 390 combinaciones de
-tipo y oficina. **No llena** las fechas de emisión, actualización y expiración, la especialidad ni los firmantes: eso queda para los revisores.
+tipo y oficina. **No llena** las fechas de emisión, actualización y expiración: eso queda para los revisores.
+
+**Una plantilla por tipo de licencia** (`plantillas/`, 5 archivos). Los firmantes que cambian según la oficina (el
+responsable de la OT y sus siglas) están en `mapeo.json` → `oficinas` y se escriben siempre según la oficina elegida en
+el paso 1. Las 15 plantillas anteriores (una por oficina) quedaron en `../plantillas_respaldo_por_oficina/`, fuera de Git.
 
 ## Dos formas de uso (es el mismo archivo)
 
@@ -45,9 +49,23 @@ En la página, las prácticas se eligen con menús (no se escriben): en cada fil
 de ese tipo de fuente, y el menú de técnicas se habilita al elegir la práctica. En radiodiagnóstico (médico, odontológico,
 veterinario) y radiología intervencionista la licencia dice solo la práctica; en las demás, la práctica y debajo cada
 técnica entre paréntesis, como en las licencias emitidas (p. ej. «MEDIDORES NUCLEARES» / «(PORTÁTILES)»).
+Si el texto no cabe en la celda, el técnico puede quitar la técnica con las casillas «Técnica en la licencia» (sigue
+asignada para los requisitos). `construir.js` mide cada celda de la hoja FORMATO (`mapeo.tipos[t].celdas_formato`:
+ancho, alto y fuente), y `src/capacidad.js` estima las líneas que ocupa el texto (en el navegador con la fuente real) y
+avisa si no cabe.
 Si una fila tiene varias prácticas, kV y mA llevan un solo valor: el mayor (radioisótopos y actividades, uno por práctica).
-En Mantenimiento todo va en un bloque: «INSTALACIÓN Y MANTENIMIENTO» y debajo «(PRÁCTICA: técnicas; …)», con el mayor
-kV y mA; la práctica de cada equipo se deduce del tipo de equipo declarado cuando es inequívoca.
+Un número solo se completa con su unidad («150» → «150 kV», «1000» → «1000 mA»), también los valores del catálogo.
+En Mantenimiento todo va en un bloque: «INSTALACIÓN Y MANTENIMIENTO» y debajo «(PRÁCTICA: técnicas; …)», una práctica
+por línea, con el mayor kV y mA. Si los nombres completos no caben en la celda, se usan las abreviaturas de las
+licencias emitidas: RM, RO, RV, RI y RXS; las demás prácticas usan las iniciales de sus palabras. La práctica de cada
+equipo se deduce del tipo de equipo declarado cuando es inequívoca.
+
+Sin prácticas reconocibles en la solicitud, se proponen por la formación del solicitante (especialidad y títulos:
+imagenología → Radiodiagnóstico Médico; ortopedia, traumatología, cardiología → Radiología Intervencionista;
+odontología → Radiodiagnóstico Odontológico; veterinaria → Radiodiagnóstico Veterinario). También se proponen por los
+documentos: prácticas del catálogo nombradas en correos o certificados, y equipos conocidos (densímetro nuclear →
+Medidores Nucleares, Portátiles). Al terminar de leer los documentos, se vuelve a intentar con la profesión encontrada
+en ellos. Siempre con un aviso: el técnico confirma.
 
 Ningún campo queda en blanco: una fila sin prácticas, las instituciones de trabajo sobrantes y la especialidad sin título
 de cuarto nivel se escriben como XXXXXXXX. La especialidad se llena en todos los tipos (p. ej. odontólogos con especialidad
@@ -62,10 +80,12 @@ Tras editar el catálogo ejecute `npm run build`: la consola dice cuántas técn
 
 ### Firmantes (paso 1)
 
-Al elegir la oficina se muestran el responsable de la OT (el de la plantilla, editable) y quien realiza la licencia,
-cada uno con sus siglas (se proponen a partir del nombre). Van a la hoja de datos: nombres en «RESPONSABLE OT» y
-«ELABORADO POR»/«INSPECTOR», y las siglas impresas «REALIZA/RESPONSABLE/DIRECCIÓN» (la tercera parte no se cambia).
-Lo que se deja vacío conserva lo de la plantilla. El navegador lo recuerda (responsable por oficina).
+Al elegir la oficina se muestran el responsable de la OT (el de `mapeo.json` → `oficinas`, editable) y quien realiza la
+licencia, cada uno con sus siglas (se proponen a partir del nombre). Van a la hoja de datos: nombres en «RESPONSABLE OT»
+y «ELABORADO POR»/«INSPECTOR», y las siglas impresas «REALIZA/RESPONSABLE/DIRECCIÓN» (la tercera parte es la de la
+plantilla, NCO). Se escriben siempre, para que no quede el firmante de otra oficina. Responsable vacío: se usa el de la
+oficina. Quien realiza vacío: el nombre y sus siglas quedan vacíos, con aviso. El navegador lo recuerda (responsable por
+oficina).
 
 ### Tipo de licencia sugerido
 
@@ -73,7 +93,16 @@ GOB.EC solo distingue «Profesional» y «Auxiliar». La página sugiere el tipo
 OSR si la solicitud lo menciona; Mantenimiento si la práctica, las funciones o los equipos hablan de instalación o
 mantenimiento (más título de ingeniería de equipos y certificados del área); Especialista si tiene un título de cuarto
 nivel médico (no odontológico); Auxiliar si GOB.EC lo dice o solo tiene bachillerato; si no, Profesional A.
-El técnico puede cambiarlo; si elige otro, se muestra un aviso naranja.
+El técnico puede cambiarlo; si elige otro, se muestra un aviso naranja. Cuando termina de leer los documentos, la página
+vuelve a sugerir el tipo (la profesión de los documentos puede cambiarlo). Si cambia y el técnico no había elegido el
+tipo a mano, lo actualiza y avisa (decisión tentativa del 2026-12-16; se puede revertir para que solo avise).
+
+### Largo de los textos
+
+`max_caracteres` (en `mapeo.json`) solo se controla en los campos que imprime la hoja FORMATO. `construir.js` sigue las
+fórmulas de FORMATO hasta la hoja de datos y anota los campos impresos en `mapeo.tipos[t].en_formato`: por eso la
+Auxiliar tipo B no controla la profesión. El nombre y la profesión bloquean (rojo). La especialidad (máximo 53) se marca
+en rojo pero deja generar. Antes de descargar, un mensaje pide ajustar el campo a mano en Excel («Entendido, finalizar»).
 
 ### Lugares de trabajo
 
@@ -83,11 +112,26 @@ institución; Mantenimiento: todas en la misma celda, una por línea (`{instituc
 ### Documentos del expediente (certificados)
 
 Además de la solicitud y la foto, la página lee los demás archivos que se cargan (PDF, imágenes y lo que venga dentro de
-archivos `.zip`, también sin numerar o en subcarpetas). Todo se procesa en el navegador; nada sale del equipo.
+archivos `.zip` o `.rar`, también sin numerar, en subcarpetas o en un comprimido dentro de otro, hasta 3 niveles).
+Todo se procesa en el navegador; nada sale del equipo.
+
+- `.rar` (RAR4 y RAR5): se abre con `node-unrar-js` (licencia MIT). Su WebAssembly va dentro del HTML (`recursos:unrar` en
+  `construir.js`). El código de Emscripten de esa biblioteca usa `new Function`, que la política de seguridad de la página
+  prohíbe. `construir.js` reemplaza esas dos funciones por versiones sin `eval` al compilar; si una versión nueva de la
+  biblioteca cambia ese código, la compilación se detiene con un mensaje (no se publica algo que no funciona).
+- Comprimido con contraseña, dañado o `.7z`/`.tar`/`.gz`: aviso en naranja y el archivo pasa tal cual al expediente
+  ordenado.
 
 - Texto: se toma del PDF. Si una página casi no tiene texto (escaneo o certificado hecho como imagen), se lee con OCR
   (Tesseract, español, incluido en la página: por eso el archivo pesa unos 10 MB). Se leen hasta 8 páginas por documento
   y hasta 3 con OCR.
+- Antes del OCR, la imagen pasa a escala de grises con contraste automático. Las imágenes pequeñas se amplían (hasta 3
+  veces) y las tiras, como una franja con la fecha, se amplían más.
+- Si un certificado con vigencia tiene texto pero no se encontró su fecha, se lee también con OCR: la fecha suele estar
+  en una imagen pegada en el PDF.
+- Solicitud escaneada: si ningún PDF tiene el texto de la solicitud, se leen con OCR los que parecen serlo (017Y-…,
+  «solicitud»). Se usa lo que se reconozca: cédula con dígito verificador válido, número de trámite, fecha, tipo y la
+  «@» de los correos reparada. Se muestra un aviso para verificar todos los datos contra el PDF.
 - Tipo: se reconoce por el contenido (y, con menos peso, por el nombre del archivo). El técnico puede corregirlo.
 - Fecha de emisión: la más reciente que no pase de la fecha del trámite (la de la solicitud, arriba a la derecha).
   El técnico puede corregirla.
@@ -113,12 +157,31 @@ archivos `.zip`, también sin numerar o en subcarpetas). Todo se procesa en el n
 - La lista de requisitos muestra solo los documentos que se exigen (y los dudosos si se presentó el documento).
 - Los datos de facturación no se revisan: los controla otra institución y no van en la licencia.
 
+### Expediente ordenado (experimental)
+
+Botón «Descargar expediente ordenado (.zip)» debajo de la tabla de documentos (`src/ordenado.js`, sin dependencias del
+navegador). Arma `017Y-XXXXXX-APELLIDOS NOMBRES.zip` con una carpeta del mismo nombre:
+
+- Un archivo cuyo nombre ya empieza con número («03. …», «3.1 …», «07.DATO SEGURO») conserva su nombre, y su número
+  cuenta como usado.
+- Los demás se nombran por el tipo de la tabla (el que corrigió el técnico): 01 solicitud (con su número de trámite),
+  02 comprobante, 03 certificado médico y 04 certificado psicológico, si ese número está libre. El resto va a partir
+  del mayor número usado + 1, en este orden: generadores, fuentes, capacitación, examen adicional, título, exámenes
+  médicos, laboral, Dato Seguro, correo, otros (incluida una factura si 02 ya tiene el comprobante) y foto.
+- Varios del mismo tipo comparten número con sufijo 1, 2…; los nombres repetidos se distinguen con «(2)».
+- Un archivo que el navegador no puede leer (ruta de más de 260 caracteres) se omite y se avisa cuál falta.
+
 ## Vista previa de la licencia
 
 Al abrir la página todo está centrado; al cargar un expediente, en pantallas anchas la columna derecha muestra los avisos y una vista previa de la hoja de impresión (FORMATO) con los
 datos actuales: logos, colores, foto, prácticas e instituciones. Es solo para mirar y se actualiza con cada cambio;
 «Ampliar» la muestra grande (Esc la cierra). En pantallas angostas aparece al final de la página. Se dibuja en la
 página a partir de la plantilla (no es el Excel): el archivo generado es el que vale.
+- La vista previa es aproximada y así lo dice. Sigue las reglas de Excel en lo que se comprobó contra el PDF que exporta
+  Excel: foto, logos a su tamaño (cortados en el borde del papel), «0» en las celdas que apuntan a una celda vacía, y
+  sin los bordes que atraviesa un texto que se sale de su celda.
+- La escala de la vista previa se calcula como si la columna tuviera siempre barra de desplazamiento. Si no, al aparecer
+  y desaparecer la barra, la vista parpadeaba.
 - Si Windows no puede abrir un archivo porque la ruta pasa de 260 caracteres, la página lo indica: mueva la carpeta
   a una ubicación más corta.
 

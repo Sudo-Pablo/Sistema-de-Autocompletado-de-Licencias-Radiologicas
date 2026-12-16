@@ -1,6 +1,25 @@
 {
- "_instrucciones": "Mapeo editable. Para cada tipo de licencia: 'hoja_datos' es la hoja donde se escriben los datos (fila 'fila_datos', contando desde 1). Cada elemento de 'columnas' busca la columna cuyo ENCABEZADO (fila 1) contiene el texto indicado (sin importar tildes ni mayúsculas); 'ocurrencia' sirve cuando el mismo encabezado se repite (1 = la primera). 'valor' es el texto a escribir: entre llaves van los campos del PDF, p.ej. {nombres} {apellidos}. Si el valor queda vacío NO se escribe y se conserva lo que tenga la plantilla. Para dejar de llenar una columna, borre su línea. 'numero': true escribe el dato como número si es posible. En 'foto', 'ajuste': 'cubrir' llena todo el rango (recorta lo que sobra sin deformar) y 'contener' muestra la foto completa. 'max_caracteres' fija el largo máximo de un campo para que se lea en la licencia impresa (p. ej. 'especialidad' 55, 'titulo' 70; 'nombre_completo' cuenta apellidos y nombres juntos): si se supera, la página no deja generar hasta corregirlo. Lugares de trabajo: {institucion1}…{institucion8} uno por columna, o {instituciones} todos en una celda, uno por línea. Prácticas: {gen_practica}, {gen_energia}, {gen_ma} (equipos generadores), {sel_practica}, {sel_radioisotopo}, {sel_actividad} (fuentes selladas), {abi_practica}, {abi_radioisotopo}, {abi_actividad} (fuentes abiertas) y {practicas} (todas, una por línea) salen de las prácticas que el técnico asigna en la página según el catálogo Clasificacion_practicas_categoria_riesgo.xlsx; una fila sin prácticas se escribe como XXXXXXXX en todas sus columnas.",
+ "_instrucciones": "Mapeo editable. Para cada tipo de licencia: 'hoja_datos' es la hoja donde se escriben los datos (fila 'fila_datos', contando desde 1). Cada elemento de 'columnas' busca la columna cuyo ENCABEZADO (fila 1) contiene el texto indicado (sin importar tildes ni mayúsculas); 'ocurrencia' sirve cuando el mismo encabezado se repite (1 = la primera). 'valor' es el texto a escribir: entre llaves van los campos del PDF, p.ej. {nombres} {apellidos}. Si el valor queda vacío NO se escribe y se conserva lo que tenga la plantilla. Para dejar de llenar una columna, borre su línea. 'numero': true escribe el dato como número si es posible. En 'foto', 'ajuste': 'cubrir' llena todo el rango (recorta lo que sobra sin deformar) y 'contener' muestra la foto completa. 'max_caracteres' fija el largo máximo de un campo para que se lea en la licencia impresa (p. ej. 'especialidad' 53, 'titulo' 70; 'nombre_completo' cuenta apellidos y nombres juntos). Solo se controla si el campo se ve en la hoja FORMATO de la plantilla. Si se supera: el nombre y la profesión impiden generar hasta corregirlos; la especialidad deja generar, pero avisa que hay que ajustar el campo a mano en Excel. Lugares de trabajo: {institucion1}…{institucion8} uno por columna, o {instituciones} todos en una celda, uno por línea. Prácticas: {gen_practica}, {gen_energia}, {gen_ma} (equipos generadores), {sel_practica}, {sel_radioisotopo}, {sel_actividad} (fuentes selladas), {abi_practica}, {abi_radioisotopo}, {abi_actividad} (fuentes abiertas) y {practicas} (todas, una por línea) salen de las prácticas que el técnico asigna en la página según el catálogo Clasificacion_practicas_categoria_riesgo.xlsx; una fila sin prácticas se escribe como XXXXXXXX en todas sus columnas.",
  "nombre_salida": "BORRADOR {apellidos} {nombres}.xlsx",
+ "_oficinas": "Una sola plantilla por tipo de licencia (carpeta plantillas). Los firmantes dependen de la oficina técnica elegida en el paso 1: 'responsable' e 'iniciales' son el responsable de la OT que se propone por defecto (el técnico puede cambiarlo en la página y el navegador lo recuerda). Quien elabora la licencia (y el inspector) se escribe en el paso 1. Las siglas de la licencia quedan 'elaborado/responsable/' + 'siglas_direccion'.",
+ "oficinas": {
+  "OTC": {
+   "ciudad": "Cuenca",
+   "responsable": "ING. NATHALY MORA H.",
+   "iniciales": "NMH"
+  },
+  "OTG": {
+   "ciudad": "Guayaquil",
+   "responsable": "ING. ROBERTO YUNGÁN G.",
+   "iniciales": "RYG"
+  },
+  "OTQ": {
+   "ciudad": "Quito",
+   "responsable": "ING. GABRIELA ALTAMIRANO M.",
+   "iniciales": "GAM"
+  }
+ },
+ "siglas_direccion": "NCO",
  "tipos": {
   "1": {
    "nombre": "PROFESIONAL",
@@ -126,7 +145,7 @@
    "max_caracteres": {
     "nombre_completo": 70,
     "titulo": 70,
-    "especialidad": 55
+    "especialidad": 53
    }
   },
   "2": {
@@ -250,7 +269,7 @@
     }
    ],
    "max_caracteres": {
-    "especialidad": 55,
+    "especialidad": 53,
     "nombre_completo": 70,
     "titulo": 70
    }
@@ -379,7 +398,7 @@
    "max_caracteres": {
     "nombre_completo": 70,
     "titulo": 70,
-    "especialidad": 55
+    "especialidad": 53
    }
   },
   "4": {
@@ -511,7 +530,7 @@
    "max_caracteres": {
     "nombre_completo": 70,
     "titulo": 70,
-    "especialidad": 55
+    "especialidad": 53
    }
   },
   "5": {
@@ -643,7 +662,7 @@
    "max_caracteres": {
     "nombre_completo": 70,
     "titulo": 70,
-    "especialidad": 55
+    "especialidad": 53
    }
   }
  }
