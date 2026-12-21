@@ -2,6 +2,7 @@
 // Abre el HTML como con doble clic (file://) y servido por http (como GitHub Pages), carga expedientes reales,
 // genera el Excel y guarda la descarga. Cualquier error de consola o bloqueo de seguridad (CSP) hace fallar la prueba.
 // Uso: node pruebas/prueba_navegadores.js <carpeta_expedientes> <carpeta_descargas> [n_expedientes]
+// TRAMITE=renovacion prueba el modo Renovación (opción del menú inicial; por defecto, Primera vez).
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -16,6 +17,7 @@ fs.mkdirSync(salida, { recursive: true });
 // Expedientes: el primero de cada tipo detectado por nombre de carpeta + los primeros hasta completar n
 const dirs = fs.readdirSync(carpeta).sort().map(d => path.join(carpeta, d));
 const n = parseInt(nArg || '3', 10);
+const TRAMITE = process.env.TRAMITE || 'primera';
 const elegidos = process.env.FILTRO ? dirs.filter(d => new RegExp(process.env.FILTRO).test(d)) : dirs.slice(0, n);
 
 const servidor = http.createServer((req, res) => {
@@ -44,6 +46,9 @@ for (const [nombre, tipo, opciones] of navegadores) {
     pagina.on('request', r => { if (!/^(file|data|blob):/.test(r.url()) && r.url() !== url) errores.push(`Petición de red: ${r.url()}`); });
     await pagina.addInitScript(() => document.addEventListener('securitypolicyviolation', e => console.error(`CSP bloqueó ${e.violatedDirective}: ${e.blockedURI}`)));
     await pagina.goto(url);
+    // menú inicial: tipo de trámite (lo de atrás queda inactivo hasta elegir)
+    await pagina.locator(`.opcion-tramite[data-tramite=${TRAMITE}]`).click();
+    await pagina.locator('#menuTramite').waitFor({ state: 'hidden' });
     await pagina.locator('label:has(input[value=OTQ])').click();
     for (const [i, dir] of elegidos.entries()) {
       const t0 = Date.now();
@@ -64,7 +69,8 @@ for (const [nombre, tipo, opciones] of navegadores) {
         const destino = path.join(salida, `${nombre}_${modo}_${path.basename(dir).slice(0, 11)}_T${tipoSel}.xlsx`);
         await descarga.saveAs(destino);
         const nombreSug = descarga.suggestedFilename();
-        const ok = cedula.length === 10 && foto === 1 && +celdas > 5 && fs.statSync(destino).size > 10000 && nombreSug.endsWith('.xlsx');
+        // renovación: los expedientes de prueba no siempre traen la foto
+        const ok = cedula.length === 10 && (foto === 1 || TRAMITE === 'renovacion') && +celdas > 5 && fs.statSync(destino).size > 10000 && nombreSug.endsWith('.xlsx');
         fallos += !ok;
         console.log(`${ok ? 'OK   ' : 'FALLA'} ${nombre}/${modo} ${path.basename(dir).slice(0, 11)}: tipo=${tipoSel} cédula=${cedula.length === 10 ? 'sí' : cedula} foto=${foto} celdas=${celdas} archivo=${nombreSug.endsWith('.xlsx') ? 'xlsx' : nombreSug} (${Date.now() - t0} ms)`);
       } catch (e) {

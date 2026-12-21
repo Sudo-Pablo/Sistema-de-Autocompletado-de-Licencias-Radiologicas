@@ -2,6 +2,7 @@
 // Recibe el TEXTO de cada documento (del PDF o leído de la imagen) y su nombre de archivo; no depende del navegador.
 // Todo es una ayuda para el técnico/revisor: muestra avisos, nunca bloquea, y él puede corregir el tipo y la fecha.
 import { norm } from './extractor.js';
+import { esLicenciaEmitida, leerLicenciaAnterior } from './renovacion.js';
 
 export const TIPOS_DOC = {
   medico: 'Certificado médico',
@@ -15,6 +16,7 @@ export const TIPOS_DOC = {
   laboral: 'Certificado laboral',
   identidad: 'Identidad (Dato Seguro, cédula)',
   pago: 'Comprobante de trámite / factura',
+  licencia_anterior: 'Última licencia emitida',
   correo: 'Correo / aclaración del solicitante',
   solicitud: 'Solicitud GOB.EC',
   foto: 'Fotografía',
@@ -25,7 +27,9 @@ export const TIPOS_DOC = {
 export const VIGENCIA_MESES = { medico: 3, psicologico: 12, generadores: 12, fuentes: 12, examen_adicional: 12, laboral: 3 };
 // Requisitos -> tipo de documento
 export const REQUISITO_A_DOC = { medico: 'medico', psicologico: 'psicologico', generadores: 'generadores', fuentes: 'fuentes',
-  examen_adicional: 'examen_adicional', capacitacion: 'capacitacion', laboral: 'laboral' };
+  examen_adicional: 'examen_adicional', capacitacion: 'capacitacion', laboral: 'laboral', licencia_anterior: 'licencia_anterior' };
+// artículo de cada documento en los avisos («falta la última licencia emitida»)
+const ARTICULO = { examen_adicional: 'la', licencia_anterior: 'la' };
 
 // ----------------------------------------------------------------------------- clasificación
 // [tipo, expresión, puntos]. En el nombre del archivo pesan menos que en el texto (los nombres los pone el solicitante).
@@ -33,10 +37,13 @@ const EN_NOMBRE = [
   ['psicologico', /psicolog/, 4], ['medico', /medic/, 3], ['examen', /biometr|hemat|laborator|examen(es)? de/, 4],
   ['generadores', /generador|\brx\b|rayos ?x/, 3], ['fuentes', /\bfuentes?\b/, 3], ['capacitacion', /capacit|curso|tecnica|webinar/, 2],
   ['titulo', /titulo|senes?cyt|senecyt/, 4], ['pago', /comprobante|factura|pago/, 4], ['identidad', /dato ?seguro|cedula/, 4],
-  ['laboral', /laboral/, 4], ['foto', /\bfoto/, 4], ['solicitud', /^\d*\.?\s*017y-/, 3], ['correo', /\bcorreo|\bcorre\b|e-?mail/, 6], ['otro', /subsanacion/, 6],
+  ['laboral', /laboral/, 4], ['foto', /\bfoto/, 4], ['solicitud', /^\d*\.?\s*017[a-z]-/, 3],
+  ['licencia_anterior', /ultima licencia|licencia (anterior|emitida|vigente|caducada|ocupacional)/, 5], ['correo', /\bcorreo|\bcorre\b|e-?mail/, 6], ['otro', /subsanacion/, 6],
 ];
 const EN_TEXTO = [
   ['solicitud', /solicitud no\.\s*\S+\s+\d{4}-\d{2}-\d{2}/, 8],
+  // licencia ocupacional ya emitida por la Dirección (requisito de la renovación): título, código, renovación, expiración…
+  ['licencia_anterior', t => esLicenciaEmitida(t), 12],
   ['pago', /comprobante de inicio de tramite/, 10],
   ['psicologico', /psicolog/, 5], ['psicologico', /salud mental|evaluacion psicologica|test de|personalidad/, 2],
   ['medico', /certificado medico|certificado de salud|evaluacion medica|aptitud medica|examen (fisico|medico)|buen estado de salud|\bapt[oa]\b|medicamente/, 5],
@@ -166,8 +173,11 @@ export function coincidePersona(texto, datos) {
 export function analizarDocumento({ nombre, texto, lectura }, datos) {
   const tramite = aDate(datos.fecha_solicitud);
   const { tipo } = clasificar(nombre, texto);
-  const emision = fechaEmision(texto, { tramite, nacimiento: datos.fecha_nacimiento });
-  return { nombre, lectura, tipo, emision: ddmmaaaa(emision), persona: coincidePersona(texto, datos), texto };
+  // la última licencia trae expedición y expiración: la fecha del documento es la de expedición
+  // (si no se lee, queda vacía: la otra fecha de la licencia es la de expiración, no la de emisión)
+  const emision = tipo === 'licencia_anterior' ? leerLicenciaAnterior(texto).expedicion
+    : ddmmaaaa(fechaEmision(texto, { tramite, nacimiento: datos.fecha_nacimiento }));
+  return { nombre, lectura, tipo, emision, persona: coincidePersona(texto, datos), texto };
 }
 
 /** Estado de un documento con vigencia: {estado: 'vigente'|'vencido'|'posterior'|'sin_fecha'|'sin_vigencia', vence} */
@@ -192,7 +202,8 @@ export function listaDeControl(documentos, requisitos, datos) {
   const RANGO = { vigente: 0, sin_vigencia: 1, sin_fecha: 2, posterior: 3, vencido: 4 };
   for (const [req, tipo] of Object.entries(REQUISITO_A_DOC)) {
     const exige = requisitos?.[req]?.valor || (req === 'capacitacion' ? 'Depende del título' : '');
-    const docs = documentos.filter(d => d.tipo === tipo).map(d => ({ ...d, ...vigencia(tipo, d.emision, tramite) }))
+    const docs = documentos.filter(d => d.tipo === tipo).map(d => ({ ...d, ...vigencia(tipo, d.emision, tramite),
+      ...(tipo === 'licencia_anterior' ? { vence: leerLicenciaAnterior(d.texto).expiracion } : {}) }))
       .sort((a, b) => RANGO[a.estado] - RANGO[b.estado] || (b.persona?.coincide ? 1 : 0) - (a.persona?.coincide ? 1 : 0));
     filas.push({ requisito: req, tipo, exige, por: requisitos?.[req]?.por || [], doc: docs[0] || null, otros: docs.slice(1) });
   }
@@ -205,10 +216,10 @@ export function avisosDocumentos(lista, datos) {
   const tramite = datos.fecha_solicitud ? ddmmaaaa(aDate(datos.fecha_solicitud)) : '';
   if (!tramite) res.push('no se encontró la fecha del trámite en la solicitud: no se puede calcular la vigencia de los certificados.');
   for (const f of lista) {
-    const nombre = TIPOS_DOC[f.tipo];
+    const nombre = TIPOS_DOC[f.tipo], art = ARTICULO[f.tipo] || 'el';
     if (f.requisito === 'capacitacion' && f.exige !== 'Sí') continue;
     const exige = f.exige === 'Sí', dudoso = f.exige === 'Sin información';
-    if (!f.doc) { if (exige) res.push(`falta el ${nombre.toLowerCase()} (lo exige el catálogo para las prácticas asignadas).`); else if (dudoso) res.push(`no se encontró ${nombre.toLowerCase()}; el catálogo no indica si se exige: verifique.`); continue; }
+    if (!f.doc) { if (exige) res.push(`falta ${art} ${nombre.toLowerCase()} (${f.tipo === 'licencia_anterior' ? 'requisito de la renovación' : f.por?.some(p => /renovaci/.test(p)) ? `se exige por: ${f.por.join(', ')}` : 'lo exige el catálogo para las prácticas asignadas'}).`); else if (dudoso) res.push(`no se encontró ${nombre.toLowerCase()}; el catálogo no indica si se exige: verifique.`); continue; }
     if (!exige && !dudoso) continue;
     const d = f.doc;
     if (d.estado === 'vencido') res.push(`${nombre} vencido: emitido el ${d.emision}, válido hasta el ${d.vence} (trámite del ${tramite}).`);

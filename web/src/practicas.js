@@ -2,7 +2,7 @@
 // Lo que el solicitante escribe en GOB.EC es texto libre: aquí solo se SUGIERE a qué práctica/técnica del catálogo
 // corresponde cada equipo o fuente declarado. El técnico/revisor confirma o cambia todo en pantalla.
 // No depende del navegador (las pruebas lo ejecutan en Node).
-import { norm } from './extractor.js';
+import { norm, sinTildes } from './extractor.js';
 
 // Filas de la licencia
 export const FILAS = {
@@ -66,7 +66,8 @@ export function leerCatalogo(filas) {
   const sn = v => (/^s[ií]/i.test(v) ? 'Sí' : /^no/i.test(v) ? 'No' : '');
   const res = [];
   for (const f of filas.slice(1)) {
-    const practica = texto(f, c.practica), tecnica = texto(f, c.tecnica);
+    // nombres sin tildes (los menús son campos del sistema y van a la licencia); mayúsculas como en el catálogo
+    const practica = sinTildes(texto(f, c.practica)), tecnica = sinTildes(texto(f, c.tecnica));
     if (!practica) continue;
     const tipo = texto(f, c.tipo);
     res.push({
@@ -127,6 +128,13 @@ export function valoresFuente(texto) {
     if (m) { iso.push(m[1].trim()); act.push(m[2].trim()); } else iso.push(parte);
   }
   return { radioisotopo: iso.join('\n'), actividad: act.join('\n') };
+}
+/** Radioisótopos que nombra un texto libre (fuente declarada, correo): «Cs-137», «Am-241/Be», «Ir 192». */
+const ELEMENTOS = /^(Cs|Co|Am|Ir|Sr|Kr|Ra|Se|Tc|I|F|Ga|Lu|Y|Ni|Fe|Cd|Ba|Na|Cf|Pu|Pm|Tl|Ge|Bi|Po|C|H|Sm|U|Th|Yb|Cr|Mo|In|Xe|Rb)$/;
+export function radioisotoposEn(texto) {
+  const t = String(texto || '');
+  return [...new Set([...t.matchAll(/\b([A-Z][a-z]?)\s*[-–]?\s*(\d{1,3})(\s*\/\s*Be)?\b(?!\s*[-/.,]\s*\d)/g)]
+    .filter(m => ELEMENTOS.test(m[1])).map(m => `${m[1]}-${m[2]}${m[3] ? '/Be' : ''}`))];
 }
 // para comparar energías con distinta unidad (150 kV < 18 MV)
 const FACTOR = { kev: 1e-3, kv: 1, kvp: 1, mv: 1e3, mev: 1e3 };
@@ -341,7 +349,7 @@ export const nombreEnLicencia = (practica, tecnicas = [], ocultar = false) => {
   const ts = tecnicas.filter(t => norm(t) !== norm(practica));
   const sin = ocultar || !llevaTecnica(practica);
   // cada técnica en su línea, como en las licencias emitidas: «MEDIDORES NUCLEARES\n(PORTÁTILES)»
-  return (sin || !ts.length ? practica : `${practica}\n${ts.map(t => `(${tecnicaEnLicencia(t)})`).join('\n')}`).toLocaleUpperCase('es');
+  return mayus(sin || !ts.length ? practica : `${practica}\n${ts.map(t => `(${tecnicaEnLicencia(t)})`).join('\n')}`);
 };
 // Abreviaturas de las prácticas en la licencia de Mantenimiento (licencias emitidas y plantilla: «RO: …, RM: …, RXS: …»).
 // Las que no están en la lista se abrevian con las iniciales de sus palabras (sin «de», «y», «en»…), si no se repiten.
@@ -352,7 +360,31 @@ export function abreviatura(practica) {
   const n = norm(practica).replace(/\s+/g, ' ').trim();
   if (ABREVIATURAS[n]) return ABREVIATURAS[n];
   const ini = n.split(/[\s,-]+/).filter(w => w && !PALABRAS_VACIAS.has(w)).map(w => w[0]).join('').toUpperCase();
-  return ini.length >= 2 ? ini : practica.toLocaleUpperCase('es');
+  return ini.length >= 2 ? ini : mayus(practica);
+}
+const mayus = t => sinTildes(String(t)).toLocaleUpperCase('es');
+export const PRACTICA_MANTENIMIENTO = 'INSTALACION Y MANTENIMIENTO';
+const esMantenimiento = p => /instalacion y mantenimiento/.test(norm(p));
+/**
+ * Técnicas de una práctica en la columna «TÉCNICAS» de la licencia: las elegidas; si no se eligió ninguna («Todas / sin
+ * precisar»), todas las de la práctica que van en esa fila. Como en el catálogo (mayúsculas/minúsculas), sin tildes.
+ */
+export const tecnicasEnLicencia = p => (p.tecnicas.length ? p.tecnicas : p.tecnicasFila || []).map(sinTildes).join(', ');
+/**
+ * Mantenimiento con columna de técnicas: una línea por práctica de los equipos que mantiene, con su abreviatura
+ * («RM: Mamografia, Tomografia Computarizada CT»). Dos prácticas con la misma sigla van con el nombre completo.
+ */
+export function tecnicasMantenimiento(ps) {
+  const equipos = ps.filter(p => !esMantenimiento(p.practica));
+  const lista = equipos.length ? equipos : ps;
+  const usadas = new Map();
+  return lista.map(p => {
+    let a = esMantenimiento(p.practica) ? '' : abreviatura(p.practica);
+    if (a && usadas.has(a) && usadas.get(a) !== p.practica) a = mayus(p.practica);
+    if (a) usadas.set(a, p.practica);
+    const t = tecnicasEnLicencia(p);
+    return a ? `${a}${t ? `: ${t}` : ''}` : t;
+  }).filter(Boolean).join('\n');
 }
 /**
  * Mantenimiento: «INSTALACIÓN Y MANTENIMIENTO» y, entre paréntesis, las prácticas y técnicas de los equipos, una
@@ -361,20 +393,20 @@ export function abreviatura(practica) {
 export function textoMantenimiento(ps, abreviar = false) {
   const usadas = new Map();
   const nombre = p => {
-    if (!abreviar) return p.practica.toLocaleUpperCase('es');
+    if (!abreviar) return mayus(p.practica);
     const a = abreviatura(p.practica);
-    if (usadas.has(a) && usadas.get(a) !== p.practica) return p.practica.toLocaleUpperCase('es'); // dos prácticas con la misma sigla
+    if (usadas.has(a) && usadas.get(a) !== p.practica) return mayus(p.practica); // dos prácticas con la misma sigla
     usadas.set(a, p.practica);
     return a;
   };
-  return `INSTALACIÓN Y MANTENIMIENTO\n(${ps.map(p => `${nombre(p)}${p.tecnicas.length ? `: ${p.tecnicas.join(', ')}` : ''}`).join(';\n')})`;
+  return `${PRACTICA_MANTENIMIENTO}\n(${ps.map(p => `${nombre(p)}${p.tecnicas.length ? `: ${p.tecnicas.map(sinTildes).join(', ')}` : ''}`).join(';\n')})`;
 }
 
 /**
  * Agrupa las prácticas asignadas por fila de la licencia (una línea por práctica, aunque tenga varias técnicas).
  * Devuelve {gen: [{practica, tecnicas, referencia: {...valores del catálogo}}], sel: [...], abi: [...]}.
  */
-export function agrupar(cat, asignadas) {
+export function agrupar(cat, asignadas, datos = null) {
   const g = { gen: [], sel: [], abi: [] };
   for (const a of asignadas || []) {
     if (!a.practica) continue;
@@ -394,49 +426,69 @@ export function agrupar(cat, asignadas) {
       const todas = tecnicasDe(cat, p.practica);
       const deFila = todas.filter(r => destinosDe(r.destino).includes(f));
       const filas = deFila.length ? deFila : todas;
+      p.tecnicasFila = filas.map(r => r.tecnica);
       if (f === 'gen') {
         const v = filas.map(r => valoresGenerador(r.valores));
         p.referencia = { energia: mayor(v.map(x => x.energia)), ma: mayor(v.map(x => x.ma)) };
       } else {
         const v = filas.map(r => valoresFuente(r.valores));
-        p.referencia = { radioisotopo: unicos(v.flatMap(x => x.radioisotopo.split('\n'))).join('\n'), actividad: unicos(v.flatMap(x => x.actividad.split('\n'))).join('\n') };
+        // radioisótopo: el que declaró el solicitante para esta práctica (fuentes de la solicitud); si no, los del catálogo.
+        // Varios en la misma línea (una línea por práctica)
+        const declarados = unicos(p.origen.filter(o => o.lista === 'fuentes').flatMap(o => radioisotoposEn(datos?.fuentes?.[o.i]?.nombre)));
+        p.referencia = { radioisotopo: (declarados.length ? declarados : unicos(v.flatMap(x => x.radioisotopo.split('\n')))).join(', '),
+          actividad: unicos(v.flatMap(x => x.actividad.split('\n'))).join(', ') };
       }
     }
   }
   return g;
 }
 
-export const CAMPOS_FILA = { gen: ['practica', 'energia', 'ma'], sel: ['practica', 'radioisotopo', 'actividad'], abi: ['practica', 'radioisotopo', 'actividad'] };
+// Columnas posibles de cada fila; cada plantilla usa las que tiene (mapeo.json): Profesional A, Auxiliar B y Mantenimiento
+// llevan práctica, técnicas y (fuentes) radioisótopo; OSR lleva además energía, mA y actividad.
+export const CAMPOS_FILA = { gen: ['practica', 'tecnicas', 'energia', 'ma'], sel: ['practica', 'tecnicas', 'radioisotopo', 'actividad'], abi: ['practica', 'tecnicas', 'radioisotopo', 'actividad'] };
 
 /**
  * Valores por defecto de cada fila (prácticas y valores del catálogo, unidos con salto de línea).
- * opciones.cabe(fila, texto): ¿cabe el texto de la práctica en su celda de la licencia? (Mantenimiento: nombres completos
- * si caben; si no, abreviaturas).
+ * opciones.tecnicasAparte: la plantilla tiene columna «TÉCNICAS» (Profesional A, Auxiliar B, Mantenimiento): la práctica va
+ * sola, en mayúsculas, y sus técnicas en otra columna, una línea por práctica. Sin ella (OSR) la técnica va entre paréntesis
+ * debajo de la práctica, como antes.
+ * opciones.cabe(fila, texto): ¿cabe el texto de la práctica en su celda? (Mantenimiento sin columna de técnicas: nombres
+ * completos si caben; si no, abreviaturas).
+ * Todo sin tildes, como la licencia impresa.
  */
 export function valoresPorDefecto(grupos, tipo, opciones = {}) {
   const res = {};
+  const aparte = !!opciones.tecnicasAparte;
   for (const [f, campos] of Object.entries(CAMPOS_FILA)) {
     const ps = grupos[f];
     res[f] = {};
-    if (String(tipo) === TIPO_MANTENIMIENTO && ps.length) { // una sola línea con todo lo que mantiene y los valores mayores
-      const completo = textoMantenimiento(ps);
-      res[f].practica = !opciones.cabe || opciones.cabe(f, completo) ? completo : textoMantenimiento(ps, true);
-      for (const c of campos.slice(1)) {
+    if (String(tipo) === TIPO_MANTENIMIENTO && ps.length) { // todo lo que mantiene en un bloque y los valores mayores
+      if (aparte) {
+        res[f].practica = PRACTICA_MANTENIMIENTO;
+        res[f].tecnicas = tecnicasMantenimiento(ps);
+      } else {
+        const completo = textoMantenimiento(ps);
+        res[f].practica = !opciones.cabe || opciones.cabe(f, completo) ? completo : textoMantenimiento(ps, true);
+        res[f].tecnicas = '';
+      }
+      for (const c of campos.slice(2)) {
         const v = ps.map(p => p.referencia[c] || '').filter(Boolean);
-        res[f][c] = c === 'energia' || c === 'ma' ? mayor(v) : unicos(v.flatMap(x => x.split('\n'))).join('\n');
+        res[f][c] = c === 'energia' || c === 'ma' ? mayor(v) : unicos(v.flatMap(x => x.split(/\s*[,\n]\s*/))).join(', ');
       }
-      continue;
-    }
-    for (const c of campos) {
-      if (c === 'practica') res[f][c] = ps.map(p => nombreEnLicencia(p.practica, p.tecnicas, p.ocultarTecnica)).join('\n');
-      else {
-        const v = ps.map(p => p.referencia[c] || '');
-        // kV y mA: un solo valor por fila, el mayor de sus prácticas (como en las licencias emitidas);
-        // radioisótopos y actividades: uno por línea
-        if (c === 'energia' || c === 'ma') res[f][c] = mayor(v);
-        else res[f][c] = v.some(Boolean) ? v.join('\n').replace(/\n+$/, '') : '';
+    } else {
+      for (const c of campos) {
+        if (c === 'practica') res[f][c] = ps.map(p => (aparte ? mayus(p.practica) : nombreEnLicencia(p.practica, p.tecnicas, p.ocultarTecnica))).join('\n');
+        else if (c === 'tecnicas') res[f][c] = aparte ? ps.map(tecnicasEnLicencia).join('\n') : '';
+        else {
+          const v = ps.map(p => p.referencia[c] || '');
+          // kV y mA: un solo valor por fila, el mayor de sus prácticas (como en las licencias emitidas);
+          // radioisótopos y actividades: una línea por práctica
+          if (c === 'energia' || c === 'ma') res[f][c] = mayor(v);
+          else res[f][c] = v.some(Boolean) ? v.join('\n').replace(/\n+$/, '') : '';
+        }
       }
     }
+    for (const c of Object.keys(res[f])) res[f][c] = sinTildes(res[f][c]);
   }
   res.todas = { practica: unicos(['gen', 'sel', 'abi'].flatMap(f => grupos[f].map(p => nombreEnLicencia(p.practica, p.tecnicas, p.ocultarTecnica)))).join('\n') };
   return res;
@@ -484,15 +536,17 @@ export function requisitos(cat, asignadas, tipo) {
 }
 
 export const SIN_PRACTICA = 'XXXXXXXX';
-/** Variables para el mapeo: {gen_practica}, {gen_energia}, {gen_ma}, {sel_...}, {abi_...} y {practicas} (todas). */
+/** Variables para el mapeo: {gen_practica}, {gen_tecnicas}, {gen_energia}, {gen_ma}, {sel_...}, {abi_...} y {practicas} (todas). */
 export function variablesPracticas(filas) {
   const v = {};
   for (const [f, campos] of Object.entries(CAMPOS_FILA)) {
     const sinPracticas = !String(filas?.[f]?.practica ?? '').trim();
     // fila sin prácticas: XXXXXXXX en todas sus columnas (algunas plantillas traen texto de ejemplo; decisión 2026-12-14)
-    for (const c of campos) v[`${f}_${c}`] = sinPracticas ? SIN_PRACTICA : String(filas?.[f]?.[c] ?? '').trim();
+    // sin tildes, como toda la licencia impresa. Una columna sin dato también lleva XXXXXXXX: si no, quedaría el texto de
+    // ejemplo de la plantilla (p. ej. «Braquiterapia», «Ir 192» en la Profesional A)
+    for (const c of campos) v[`${f}_${c}`] = sinPracticas ? SIN_PRACTICA : sinTildes(String(filas?.[f]?.[c] ?? '').trim()) || SIN_PRACTICA;
   }
-  v.practicas = filas?.todas && 'practica' in filas.todas ? String(filas.todas.practica ?? '').trim()
+  v.practicas = filas?.todas && 'practica' in filas.todas ? sinTildes(String(filas.todas.practica ?? '').trim())
     : unicos(['gen', 'sel', 'abi'].flatMap(f => (v[`${f}_practica`] === SIN_PRACTICA ? '' : v[`${f}_practica`]).split('\n').map(s => s.trim()))).join('\n');
   if (!v.practicas) v.practicas = SIN_PRACTICA;
   return v;

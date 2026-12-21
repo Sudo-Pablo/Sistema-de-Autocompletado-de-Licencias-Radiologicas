@@ -86,8 +86,9 @@ const recursos = {
   },
 };
 
-const hoy = new Date();
-const version = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+// Versión que se ve en el pie de la página: «Beta 1.13», «Beta 1.14»… Se cambia a mano en package.json → versionPublica
+// cada vez que se publica una versión nueva.
+const version = JSON.parse(fs.readFileSync(path.join(WEB, 'package.json'), 'utf8')).versionPublica || 'Beta';
 const res = await esbuild.build({
   entryPoints: [path.join(WEB, 'src', 'app.js')],
   bundle: true, write: false, minify: true, format: 'iife', platform: 'browser',
@@ -109,4 +110,4 @@ for (const s of salidas) {
   fs.writeFileSync(s, html);
 }
 fs.writeFileSync(path.join(RAIZ, 'docs', '.nojekyll'), ''); // GitHub Pages: servir tal cual, sin procesar
-console.log(`Listo (${(html.length / 1024 / 1024).toFixed(2)} MB, versión ${version}):\n  ${salidas.join('\n  ')}`);
+console.log(`Listo (${(html.length / 1024 / 1024).toFixed(2)} MB, ${version}):\n  ${salidas.join('\n  ')}`);

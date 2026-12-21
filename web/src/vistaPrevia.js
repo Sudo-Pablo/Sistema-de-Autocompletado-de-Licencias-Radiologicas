@@ -1,7 +1,7 @@
 // Vista previa de la licencia imprimible (hoja FORMATO), dibujada en HTML: solo para mirar, no se puede editar.
 // Se arma con la plantilla (anchos, altos, celdas combinadas, colores, bordes, logos del encabezado/pie) y los datos
 // que se van a escribir (las mismas «escrituras» que usa el llenado), sin generar el Excel.
-import { norm } from './extractor.js';
+import { norm, sinTildes } from './extractor.js';
 
 const PT_POR_PX = 0.75;
 const PAPEL = { 9: [595.3, 841.9], 1: [612, 792], 5: [612, 1008] }; // A4, carta, oficio (pt)
@@ -15,7 +15,7 @@ const parsearRango = r => {
 // ----------------------------------------------------------------------------- valores (fórmulas sencillas de las plantillas)
 /** Valor que mostrará la celda: los datos nuevos sobre la plantilla, resolviendo «=DATOS!C2», «=UPPER(LICENCIAA!C2)», «=A2». */
 function crearLector(wb, hojaDatos, escrituras) {
-  const nuevo = new Map(escrituras.map(e => [`${hojaDatos}!${e.fila}:${e.col}`, e.valor]));
+  const nuevo = new Map(escrituras.map(e => [`${e.hoja || hojaDatos}!${e.fila}:${e.col}`, e.valor])); // e.hoja: otra hoja (p. ej. el código en FORMATO)
   // undefined = celda vacía (como en Excel: una referencia directa a una celda vacía muestra 0; dentro de MAYUSC, vacío)
   const bruto = (hoja, dir, prof = 0) => {
     const ws = wb.getWorksheet(hoja);
@@ -123,7 +123,9 @@ export async function dibujarVistaPrevia({ wb, mt, escrituras, foto, logos }) {
   const nombreHoja = mt.foto?.hoja || 'FORMATO';
   const ws = wb.getWorksheet(nombreHoja);
   if (!ws) throw new Error(`La plantilla no tiene la hoja ${nombreHoja}.`);
-  const valor = crearLector(wb, mt.hoja_datos, escrituras);
+  // como en el archivo generado (llenador.quitarTildesFormato): la licencia impresa no lleva tildes
+  const leer = crearLector(wb, mt.hoja_datos, escrituras);
+  const valor = (h, d) => { const v = leer(h, d); return typeof v === 'string' ? sinTildes(v) : v; };
   const ps = ws.pageSetup || {};
   const [anchoPapel, altoPapel] = ps.orientation === 'landscape' ? [...(PAPEL[ps.paperSize] || PAPEL[9])].reverse() : PAPEL[ps.paperSize] || PAPEL[9];
   const mg = { left: 0.7, right: 0.7, top: 0.75, bottom: 0.75, header: 0.3, footer: 0.3, ...(ps.margins || {}) };

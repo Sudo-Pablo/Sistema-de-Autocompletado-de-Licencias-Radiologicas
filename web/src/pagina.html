@@ -11,11 +11,13 @@
 <style>/*ESTILOS*/</style>
 </head>
 <body>
-<header class="cabecera">
+<header class="cabecera" id="cabecera">
   <div class="cabecera-in">
     <div>
       <h1>Autorrelleno de Licencias Ocupacionales</h1>
       <p class="sub">Dirección de Licenciamiento y Protección Radiológica · Ministerio de Ambiente y Energía</p>
+      <p class="tramite-actual oculto" id="tramiteActual">Trámite: <b id="tramiteNombre"></b>
+        <button type="button" class="cambiar-tramite" id="cambiarTramite">Cambiar tipo de trámite</button></p>
     </div>
     <p class="privado" title="La página no tiene conexión a internet: el PDF, la foto y la licencia se procesan solo en este computador.">
       <span class="punto"></span> Funciona sin internet · los datos no salen de este equipo
@@ -64,13 +66,14 @@
         <label class="boton secundario">Elegir archivos…<input type="file" id="elegirArchivos" multiple accept=".pdf,.jpg,.jpeg,.png,.zip,.rar,application/pdf,image/jpeg,image/png,application/zip,application/vnd.rar,application/x-rar-compressed" hidden></label>
         <label class="boton secundario">Elegir carpeta…<input type="file" id="elegirCarpeta" webkitdirectory multiple hidden></label>
       </div>
-      <p class="ayuda">PDF de solicitud de GOB.EC + foto (.jpg, .png o dentro de un .zip o .rar)</p>
+      <p class="ayuda" id="ayudaZona">PDF de solicitud de GOB.EC + foto (.jpg, .png o dentro de un .zip o .rar)</p>
     </div>
     <p class="estado" id="estado" role="status" aria-live="polite"></p>
   </section>
 
   <section class="paso oculto" id="paso3">
     <h2><span class="num">3</span> Revisar los datos</h2>
+    <div class="aviso-tramite oculto" id="avisoTramite" role="status"></div>
     <div class="resumen">
       <figure class="foto">
         <div class="foto-marco" id="fotoMarco"><span>Sin fotografía</span></div>
@@ -108,14 +111,6 @@
         <summary>Documentos encontrados (<span id="numDocs">0</span>)</summary>
         <div id="tablaDocs"></div>
       </details>
-      <div class="expediente-ordenado oculto" id="bloqueOrdenado">
-        <button type="button" class="boton secundario" id="descargarOrdenado">Descargar expediente ordenado (.zip)</button>
-        <span class="etiqueta-experimento">Experimental</span>
-        <p class="ayuda-campo">Copia de los archivos con nombres numerados según el tipo de documento indicado arriba: 01. solicitud,
-          02. comprobante, 03. certificado médico, 04. certificado psicológico y los demás a continuación. Los que ya venían
-          numerados conservan su nombre; los que estaban en un .zip o .rar salen sueltos y los demás (Excel, Word…) van tal cual.
-          Los archivos originales no se modifican.</p>
-      </div>
     </section>
     <details class="otros">
       <summary>Otros datos leídos del PDF</summary>
@@ -165,6 +160,28 @@
 </div>
 </div>
 
+<!-- menú inicial: tipo de trámite (se elige siempre al abrir; lo de atrás queda desenfocado e inactivo) -->
+<div class="menu-tramite" id="menuTramite" role="dialog" aria-modal="true" aria-labelledby="menuTramiteTitulo">
+  <div class="menu-caja">
+    <h2 id="menuTramiteTitulo">Seleccione el tipo de trámite:</h2>
+    <div class="menu-opciones">
+      <button type="button" class="opcion-tramite" data-tramite="primera">
+        <svg class="opcion-icono" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 4h11l6 6v18H8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M19 4v6h6M16 14v9M11.5 18.5h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span class="opcion-titulo">Primera vez</span>
+        <span class="opcion-sub">Emitir una licencia</span>
+      </button>
+      <button type="button" class="opcion-tramite" data-tramite="renovacion">
+        <svg class="opcion-icono" viewBox="0 0 32 32" aria-hidden="true"><path d="M25 12a10 10 0 0 0-18-3M7 20a10 10 0 0 0 18 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6 4v5h5M26 28v-5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="opcion-titulo">Renovación</span>
+        <span class="opcion-sub">Renovar una licencia</span>
+      </button>
+    </div>
+    <p class="menu-aviso oculto" id="menuAviso">Si cambia el tipo de trámite se descartará el expediente cargado y los datos revisados (los archivos originales no se modifican).</p>
+    <button type="button" class="enlace oculto" id="menuCancelar">Cancelar</button>
+  </div>
+</div>
+<noscript><style>#menuTramite{display:none}</style></noscript>
+
 <!-- aviso antes de generar: un campo excede su largo, pero se deja generar -->
 <div class="visor aviso-emergente oculto" id="ajusteManual" role="alertdialog" aria-modal="true" aria-labelledby="ajusteTitulo" aria-describedby="ajusteTexto">
   <div class="emergente-caja">
@@ -192,7 +209,7 @@
   </div>
 </div>
 
-<footer class="pie">
+<footer class="pie" id="pie">
   <span id="version"></span> · Si un dato no se lee bien, corríjalo en el paso 3. Ante cualquier duda, revise siempre el PDF original.
 </footer>
 <script>/*PROGRAMA*/</script>

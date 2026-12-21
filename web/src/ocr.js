@@ -17,6 +17,8 @@ function trabajador() {
         self.postMessage({ id: data.id, ok: true });
       } else {
         M.FS.writeFile('/input', data.imagen);
+        // 3: página completa (columnas automáticas); 6: un solo bloque (lee mejor las tablas, p. ej. una licencia escaneada)
+        api.SetVariable('tessedit_pageseg_mode', String(data.psm || 3));
         if (api.SetImageFile(1, 0) === 1) throw new Error('Imagen no legible.');
         api.Recognize(null);
         const texto = api.GetUTF8Text();
@@ -56,13 +58,13 @@ function iniciar() {
   return listo;
 }
 
-/** Texto de una imagen PNG/JPEG (bytes). Las llamadas se atienden de una en una. */
+/** Texto de una imagen PNG/JPEG (bytes). Las llamadas se atienden de una en una. psm: modo de segmentación (ver arriba). */
 let cola = Promise.resolve();
-export function leerImagen(bytes) {
+export function leerImagen(bytes, { psm = 3 } = {}) {
   const tarea = cola.then(async () => {
     await iniciar();
     const copia = bytes.slice();
-    return pedir({ tipo: 'leer', imagen: copia }, [copia.buffer]);
+    return pedir({ tipo: 'leer', imagen: copia, psm }, [copia.buffer]);
   });
   cola = tarea.catch(() => {});
   return tarea;

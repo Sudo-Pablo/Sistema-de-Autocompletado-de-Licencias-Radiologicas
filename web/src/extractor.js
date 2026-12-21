@@ -10,7 +10,19 @@ export function norm(s) {
   return r.toLowerCase();
 }
 
+/**
+ * Quita las tildes y la diéresis (á → a, Ü → U) y conserva la ñ y las mayúsculas/minúsculas tal como están.
+ * La licencia impresa y los campos del sistema van sin tildes (decisión 2026-12-21); la ñ es una letra, no una tilde.
+ */
+export function sinTildes(s) {
+  if (s == null) return s;
+  return String(s).replace(/[ñÑ]/g, c => (c === 'ñ' ? '\u0001' : '\u0002')).normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/[´¨]/g, '')
+    .replace(/[\u0001\u0002]/g, c => (c === '\u0001' ? 'ñ' : 'Ñ')).normalize('NFC');
+}
+
 const IGNORAR = [/^generado por: www\.gob\.ec/, /^actualizaci.n de licencia personal en materia de seguridad$/,
+  /^renovaci.n de licencia personal en materia de seguridad$/, /^solicitud de renovacion de licencia/,
   /^emisi.n de licencia personal/, /^radiol.gica$/, /^solicitud no\./,
   /^si usted deja de laborar/, /^autoridad reguladora$/, /^unicamente se emitiran/,
   /^estudios profesionales llenar/, /^estudios profesionales$/, /^experiencia$/, /^equipo$/,
@@ -38,7 +50,7 @@ const CAMPOS = {
   'tramite|correo electronico': 'correo_solicitante', 'tramite|telefono': 'telefono_solicitante',
   'tramite|reingreso de solicitud por cierre de tramite?': 'reingreso',
   'tramite|tipo de licencia': 'tipo_licencia', 'tramite|codigo n°': 'codigo',
-  'tramite|n° de renovacion': 'renovacion',
+  'tramite|n° de renovacion': 'renovacion', 'tramite|numero de renovacion': 'renovacion',
   'personal|genero': 'genero', 'personal|apellidos': 'apellidos', 'personal|nombres': 'nombres',
   'personal|fecha de nacimiento': 'fecha_nacimiento', 'personal|nacionalidad': 'nacionalidad',
   'personal|numero de cedula': 'cedula', 'personal|provincia': 'provincia', 'personal|ciudad': 'ciudad',
@@ -281,8 +293,9 @@ export function extraerDeOcr(texto, nombreArchivo = '') {
     if (c) d.cedula = c;
   }
   if (!d.solicitud_no) {
-    const m = `${t} ${nombreArchivo}`.match(/\b017Y\s*-\s*([0-9A-Z]{6})\b/i);
-    if (m) d.solicitud_no = `017Y-${m[1].toUpperCase()}`;
+    // 017Y: primera vez; 017Z: renovación
+    const m = `${t} ${nombreArchivo}`.match(/\b(017[A-Z])\s*-\s*([0-9A-Z]{6})\b/i);
+    if (m) d.solicitud_no = `${m[1].toUpperCase()}-${m[2].toUpperCase()}`;
   }
   if (!d.fecha_solicitud) {
     const m = t.match(/\b(20\d{2})[-/](\d{2})[-/](\d{2})\b/) || t.match(/\b(\d{2})[-/](\d{2})[-/](20\d{2})\b/);

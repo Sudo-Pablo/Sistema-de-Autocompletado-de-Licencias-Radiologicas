@@ -40,7 +40,7 @@ async function entradasRar(bytes) {
 
 /**
  * Abre un comprimido y agrega a «salida» sus archivos (File con «ruta» = «comprimido › archivo»).
- * Los comprimidos que no se pudieron abrir quedan en salida.avisos (y en salida.sinAbrir, el archivo).
+ * Los comprimidos que no se pudieron abrir quedan en salida.avisos.
  */
 export async function abrirComprimido(archivo, bytes, salida, { esUtil, conRuta, ruta = archivo.name, nivel = 1 }) {
   try {
@@ -58,7 +58,6 @@ export async function abrirComprimido(archivo, bytes, salida, { esUtil, conRuta,
       }
     }
   } catch (err) {
-    if (nivel === 1) salida.sinAbrir?.push(archivo); // se guarda tal cual en el expediente ordenado
     salida.avisos.push(err?.motivo === 'clave' || /password/i.test(String(err?.reason || err?.message))
       ? `«${ruta}» tiene contraseña: no se pudo abrir. Descomprímalo con la contraseña y cargue los archivos.`
       : `«${ruta}» no se pudo abrir (comprimido dañado o incompleto). Descomprímalo y cargue los archivos.`);

@@ -60,6 +60,16 @@ por línea, con el mayor kV y mA. Si los nombres completos no caben en la celda,
 licencias emitidas: RM, RO, RV, RI y RXS; las demás prácticas usan las iniciales de sus palabras. La práctica de cada
 equipo se deduce del tipo de equipo declarado cuando es inequívoca.
 
+**Plantillas con columna «TÉCNICAS»** (Profesional A, Auxiliar tipo B y Mantenimiento, desde la Beta 1.13): el mapeo usa
+`{gen_tecnicas}`, `{sel_tecnicas}`, `{abi_tecnicas}` y los radioisótopos; ya no `{…_energia}`, `{…_ma}` ni `{…_actividad}`.
+La página pide solo los campos de cada fila que usa el mapeo del tipo (`camposDeFila` en `app.js`), y `valoresPorDefecto`
+(`practicas.js`, opción `tecnicasAparte`) escribe la práctica sola, en mayúsculas, y sus técnicas aparte, una línea por
+práctica (sin técnica elegida: todas las de la práctica en esa fila). Mantenimiento: «INSTALACION Y MANTENIMIENTO» y
+técnicas con la sigla de cada práctica (`tecnicasMantenimiento`). Radioisótopo: el de la fuente declarada para esa práctica
+(`radioisotoposEn`) o, si no hay, el del catálogo. Una columna de una fila con prácticas que queda vacía se escribe
+XXXXXXXX, para que no quede el texto de ejemplo de la plantilla. Lo anterior de esta sección (técnica entre paréntesis,
+kV y mA) rige para OSR.
+
 Sin prácticas reconocibles en la solicitud, se proponen por la formación del solicitante (especialidad y títulos:
 imagenología → Radiodiagnóstico Médico; ortopedia, traumatología, cardiología → Radiología Intervencionista;
 odontología → Radiodiagnóstico Odontológico; veterinaria → Radiodiagnóstico Veterinario). También se proponen por los
@@ -119,8 +129,8 @@ Todo se procesa en el navegador; nada sale del equipo.
   `construir.js`). El código de Emscripten de esa biblioteca usa `new Function`, que la política de seguridad de la página
   prohíbe. `construir.js` reemplaza esas dos funciones por versiones sin `eval` al compilar; si una versión nueva de la
   biblioteca cambia ese código, la compilación se detiene con un mensaje (no se publica algo que no funciona).
-- Comprimido con contraseña, dañado o `.7z`/`.tar`/`.gz`: aviso en naranja y el archivo pasa tal cual al expediente
-  ordenado.
+- Comprimido con contraseña, dañado o `.7z`/`.tar`/`.gz`: aviso en naranja (hay que descomprimirlo y cargar los
+  archivos).
 
 - Texto: se toma del PDF. Si una página casi no tiene texto (escaneo o certificado hecho como imagen), se lee con OCR
   (Tesseract, español, incluido en la página: por eso el archivo pesa unos 10 MB). Se leen hasta 8 páginas por documento
@@ -157,19 +167,31 @@ Todo se procesa en el navegador; nada sale del equipo.
 - La lista de requisitos muestra solo los documentos que se exigen (y los dudosos si se presentó el documento).
 - Los datos de facturación no se revisan: los controla otra institución y no van en la licencia.
 
-### Expediente ordenado (experimental)
+### Tipo de trámite y renovación
 
-Botón «Descargar expediente ordenado (.zip)» debajo de la tabla de documentos (`src/ordenado.js`, sin dependencias del
-navegador). Arma `017Y-XXXXXX-APELLIDOS NOMBRES.zip` con una carpeta del mismo nombre:
+- Menú inicial (`#menuTramite` en `pagina.html`): «Primera vez» o «Renovación». Mientras está abierto, la cabecera,
+  la página y el pie llevan `inert` y el menú tiene el fondo desenfocado (`backdrop-filter`; sin soporte, un fondo opaco).
+  Al abrir la página se muestra siempre (no se recuerda la última elección). «Cambiar tipo de trámite» lo vuelve a abrir
+  con «Cancelar» (también Esc); elegir otro tipo descarta el expediente (`reiniciarExpediente`).
+- La lógica sin navegador está en `src/renovacion.js`: tipo de trámite de la solicitud (renovación, emisión,
+  actualización), reconocimiento y lectura de la última licencia emitida (código, cédula, N° de renovación, tipo,
+  profesión, fechas) y avisos de la renovación.
+- La última licencia es el tipo de documento `licencia_anterior` (`documentos.js`). Si es un escaneo y faltan datos,
+  `ocrLicencia` (en `app.js`) la vuelve a leer con el canal de color más oscuro (los datos van en rojo) y con
+  `psm` 3 y 6 de Tesseract.
+- El código va en la celda de FORMATO que está encima y a la izquierda de «LICENCIA N°» / «AUTORIZACIÓN N°»
+  (`celdaCodigo` / `planCodigo` en `llenador.js`, con «Reducir hasta ajustar»). No necesita columna en `mapeo.json`.
 
-- Un archivo cuyo nombre ya empieza con número («03. …», «3.1 …», «07.DATO SEGURO») conserva su nombre, y su número
-  cuenta como usado.
-- Los demás se nombran por el tipo de la tabla (el que corrigió el técnico): 01 solicitud (con su número de trámite),
-  02 comprobante, 03 certificado médico y 04 certificado psicológico, si ese número está libre. El resto va a partir
-  del mayor número usado + 1, en este orden: generadores, fuentes, capacitación, examen adicional, título, exámenes
-  médicos, laboral, Dato Seguro, correo, otros (incluida una factura si 02 ya tiene el comprobante) y foto.
-- Varios del mismo tipo comparten número con sufijo 1, 2…; los nombres repetidos se distinguen con «(2)».
-- Un archivo que el navegador no puede leer (ruta de más de 260 caracteres) se omite y se avisa cuál falta.
+### Tildes y mayúsculas
+
+- `sinTildes` (`extractor.js`) quita tildes y diéresis y conserva la ñ y las mayúsculas/minúsculas.
+- Los datos de la solicitud pasan por `sinTildes` al leerse (`normalizar` en `app.js`), y `crearCampo` lo aplica a todo
+  lo que se escribe o pega en cualquier campo. El catálogo y las provincias/ciudades también van sin tildes.
+- Al generar, `planificar` quita las tildes de todo lo que se escribe y `quitarTildesFormato` (`llenador.js`) recorre la
+  hoja FORMATO: quita las tildes de sus textos fijos y de las celdas a las que llegan sus fórmulas (por ejemplo, los
+  cargos de los firmantes en la fila 1 de LICENCIAA). La plantilla no se toca. La vista previa hace lo mismo al dibujar.
+- No se fuerzan mayúsculas en los campos. La licencia las pone donde lo hacen sus fórmulas (`MAYUSC` en DATOS). Las
+  prácticas y los firmantes se escriben en mayúsculas, y el código de la licencia también.
 
 ## Vista previa de la licencia
 
@@ -201,13 +223,15 @@ no siempre lee. En ese caso se toma el último día del curso (unos días antes 
    *Source: Deploy from a branch*, *Branch: `main`*, carpeta **`/docs`** → *Save*.
 5. En uno o dos minutos la página queda en `https://<usuario>.github.io/<repositorio>/`.
 
-Para actualizar, haga `npm run build`, luego en GitHub Desktop *Commit* y después *Push origin*.
+Para actualizar, suba el número de versión en `web/package.json` → `versionPublica` («Beta 1.13» → «Beta 1.14»…; es
+lo que se ve en el pie de la página), haga `npm run build`, luego en GitHub Desktop *Commit* y después *Push origin*.
 
 ## Pruebas (para quien mantenga el código)
 
 - `npm run prueba-extractor -- <carpeta_expedientes> <carpeta_base_python>`: compara la lectura del PDF con la de Python.
 - `npm run prueba-excel -- <carpeta_expedientes> <esperado_llenado.json> <salida>`: compara el plan de llenado y genera archivos Excel.
 - `node pruebas/prueba_navegadores.js <carpeta_expedientes> <salida> [n]`: prueba Chrome, Edge, Firefox y WebKit (Safari), con doble clic y por web.
+  Elige «Primera vez» en el menú inicial; con la variable `TRAMITE=renovacion` prueba el modo Renovación.
   La primera vez instale los navegadores con `npx playwright install chromium firefox webkit`.
 - `python pruebas/verificar_en_excel.py <carpeta_xlsx> [carpeta_png]`: abre cada archivo en Excel y comprueba que no pida reparación,
   que no haya errores en las fórmulas, que tenga foto y que la licencia ocupe una sola página.

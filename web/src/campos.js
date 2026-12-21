@@ -1,5 +1,6 @@
-// Reglas de los campos editables: qué caracteres se permiten, avisos de formato y datos de apoyo (provincias, tildes).
-import { norm } from './extractor.js';
+// Reglas de los campos editables: qué caracteres se permiten, avisos de formato y datos de apoyo (provincias).
+// Los campos van SIN tildes (la ñ sí) y sin forzar mayúsculas: quedan como se escriben o como vienen de la solicitud.
+import { norm, sinTildes } from './extractor.js';
 
 // ----------------------------------------------------------------------------- provincias y cantones del Ecuador
 // Cantones (221) y, entre los cantones, algunas cabeceras cantonales de nombre distinto que la gente suele escribir.
@@ -30,14 +31,19 @@ export const PROVINCIAS = {
   'Zamora Chinchipe': ['Zamora', 'Centinela del Cóndor', 'Chinchipe', 'El Pangui', 'Nangaritza', 'Palanda', 'Paquisha', 'Yacuambi', 'Yantzaza', 'Zumbi', 'Zumba', 'Guayzimi', '28 de Mayo'],
 };
 const orden = (a, b) => a.localeCompare(b, 'es');
-for (const k of Object.keys(PROVINCIAS)) PROVINCIAS[k] = [...new Set(PROVINCIAS[k])].sort(orden);
+// sin tildes, como todos los campos («Bolivar», «Sucumbios»; la ñ se conserva: «Cañar»)
+for (const k of Object.keys(PROVINCIAS)) {
+  const ciudades = PROVINCIAS[k];
+  delete PROVINCIAS[k];
+  PROVINCIAS[sinTildes(k)] = [...new Set(ciudades.map(sinTildes))].sort(orden);
+}
 export const NOMBRES_PROVINCIAS = Object.keys(PROVINCIAS).sort(orden);
 
 const clave = s => norm(String(s || '')).replace(/[^a-z0-9ñ]+/g, ' ').trim();
-const ALIAS_PROVINCIA = { 'santo domingo': 'Santo Domingo de los Tsáchilas', 'santo domingo de los tsachilas': 'Santo Domingo de los Tsáchilas',
-  'galapagos': 'Galápagos', 'morona': 'Morona Santiago', 'zamora': 'Zamora Chinchipe' };
+const ALIAS_PROVINCIA = { 'santo domingo': 'Santo Domingo de los Tsachilas', 'santo domingo de los tsachilas': 'Santo Domingo de los Tsachilas',
+  'galapagos': 'Galapagos', 'morona': 'Morona Santiago', 'zamora': 'Zamora Chinchipe' };
 
-/** Nombre oficial de la provincia (con tildes) o null si no se reconoce. */
+/** Nombre oficial de la provincia (sin tildes) o null si no se reconoce. */
 export function provinciaOficial(texto) {
   const k = clave(texto).replace(/^provincia (de |del )?/, '');
   if (!k) return null;
@@ -55,61 +61,27 @@ export function provinciaDeCiudad(texto) {
   return p.length === 1 ? p[0] : null;
 }
 
-// ----------------------------------------------------------------------------- tildes en el título profesional
-// Los PDF de GOB.EC llegan sin tildes. Se reponen con reglas seguras del español y un diccionario de palabras frecuentes.
-const PALABRAS = {};
-const SIN_TILDE = { Á: 'A', É: 'E', Í: 'I', Ó: 'O', Ú: 'U' };
-const sinTilde = w => w.replace(/[ÁÉÍÓÚ]/g, c => SIN_TILDE[c]);
-const agregar = (con, formas = ['']) => { for (const f of formas) PALABRAS[sinTilde(con + f)] = con + f; };
-// adjetivos/sustantivos en -ICO/-ICA (se generan las 4 formas)
-for (const r of ['MÉDIC', 'CLÍNIC', 'QUÍMIC', 'BIOQUÍMIC', 'PETROQUÍMIC', 'FÍSIC', 'RADIOFÍSIC', 'GEOFÍSIC', 'TÉCNIC', 'POLITÉCNIC',
-  'ELECTROTÉCNIC', 'ELECTRÓNIC', 'ELÉCTRIC', 'MECÁNIC', 'ELECTROMECÁNIC', 'MECATRÓNIC', 'BIOMÉDIC', 'FARMACÉUTIC', 'INFORMÁTIC',
-  'MATEMÁTIC', 'ESTADÍSTIC', 'AERONÁUTIC', 'NÁUTIC', 'METALÚRGIC', 'RADIOLÓGIC', 'TECNOLÓGIC', 'BIOLÓGIC', 'GEOLÓGIC', 'ECOLÓGIC',
-  'ONCOLÓGIC', 'ODONTOLÓGIC', 'PSICOLÓGIC', 'PEDIÁTRIC', 'PSIQUIÁTRIC', 'ACADÉMIC', 'PÚBLIC', 'CIENTÍFIC', 'ECONÓMIC', 'QUIRÚRGIC',
-  'DIAGNÓSTIC', 'TERAPÉUTIC', 'ANALÍTIC', 'HIDRÁULIC', 'ÓPTIC', 'ACÚSTIC', 'LOGÍSTIC', 'GRÁFIC', 'AUTOMÁTIC', 'DINÁMIC', 'ENERGÉTIC',
-  'BÁSIC', 'PRÁCTIC', 'TEÓRIC', 'ARTÍSTIC', 'ATÓMIC', 'NUMÉRIC', 'MAGNÉTIC', 'ULTRASÓNIC', 'MÁXIM', 'MÍNIM', 'ÚNIC', 'CRÍTIC',
-  'ESTÉTIC', 'GENÉTIC', 'BIOMÉTRIC', 'SÍSMIC', 'HISTÓRIC', 'ORGÁNIC', 'INORGÁNIC', 'TÓXIC', 'JURÍDIC', 'POLÍTIC', 'TELEMÁTIC',
-  'GEOMÁTIC', 'ROBÓTIC', 'MARÍTIM', 'AÉRE']) {
-  agregar(r, ['O', 'A', 'OS', 'AS']);
-}
-for (const w of ['INGENIERÍA', 'ENFERMERÍA', 'MAESTRÍA', 'PEDIATRÍA', 'PSIQUIATRÍA', 'GERIATRÍA', 'CIRUGÍA', 'ENERGÍA', 'MINERÍA',
-  'AUDITORÍA', 'PEDAGOGÍA', 'OSTEOPATÍA', 'ANÁLISIS', 'MAGÍSTER', 'MÁSTER', 'PETRÓLEO', 'PETRÓLEOS', 'IMÁGENES', 'MÓVIL',
-  'ÁREA', 'ÁREAS', 'AGRÍCOLA', 'CÁNCER', 'TÓRAX', 'DIÉSEL', 'PRÓTESIS', 'ÓRTESIS', 'GÉNERO', 'TRÁNSITO', 'MÉTODO', 'MÉTODOS',
-  'ÉNFASIS', 'INGLÉS', 'SEGÚN']) agregar(w);
-
-const VOCAL_TILDE = { A: 'Á', E: 'É', I: 'Í', O: 'Ó', U: 'Ú' };
-function tildePalabra(p) {
-  if (/[ÁÉÍÓÚ]/.test(p) || p.length < 4) return p;
-  if (PALABRAS[p]) return PALABRAS[p];
-  let m;
-  if ((m = p.match(/^(.{2,})([CSX])ION(ES)?$/))) return m[3] ? p : `${m[1]}${m[2]}IÓN`;           // -CIÓN, -SIÓN, -XIÓN (singular)
-  if ((m = p.match(/^(.{2,})(LOG|GRAF|METR|NOM|SOF)IA(S)?$/))) return `${m[1]}${m[2]}ÍA${m[3] || ''}`; // RADIOLOGÍA, TOPOGRAFÍA, OPTOMETRÍA
-  if ((m = p.match(/^(.*[^AEIOU]?)([AEIOU])(LOG|GRAF)(O|A|OS|AS)$/)) && m[1].length >= 1) return `${m[1]}${VOCAL_TILDE[m[2]]}${m[3]}${m[4]}`; // TECNÓLOGO, BIÓLOGA, TOPÓGRAFO
-  return p;
-}
-/** Pone en mayúsculas y repone las tildes que faltan en un título profesional. */
-export function conTildes(texto) {
-  return String(texto || '').toUpperCase().replace(/[\p{L}]+/gu, tildePalabra);
-}
-
 // ----------------------------------------------------------------------------- título según el género
 // Palabras en -OR que no cambian (adjetivos comparativos: "TÉCNICO SUPERIOR", no "SUPERIORA")
-const OR_INVARIABLES = new Set(['SUPERIOR', 'INFERIOR', 'MAYOR', 'MENOR', 'INTERIOR', 'EXTERIOR', 'ANTERIOR', 'POSTERIOR', 'MEJOR', 'PEOR']);
+const OR_INVARIABLES = new Set(['superior', 'inferior', 'mayor', 'menor', 'interior', 'exterior', 'anterior', 'posterior', 'mejor', 'peor']);
 // Palabras en -O que nombran el grado, no a la persona: no cambian
-const O_INVARIABLES = new Set(['BACHILLERATO', 'TÍTULO', 'TITULO', 'GRADO', 'POSGRADO', 'POSTGRADO', 'CURSO', 'TERCERO', 'CUARTO']);
-// El título se ajusta hasta la primera preposición: "LICENCIADO EN RADIOLOGÍA", "MÉDICO CIRUJANO", "INGENIERO EN ELECTRÓNICA"
-const CORTE_TITULO = /^(EN|DE|DEL|CON|PARA|POR|MENCI[OÓ]N|Y|E)$/;
+const O_INVARIABLES = new Set(['bachillerato', 'titulo', 'grado', 'posgrado', 'postgrado', 'curso', 'tercero', 'cuarto']);
+// El título se ajusta hasta la primera preposición: "LICENCIADO EN RADIOLOGIA", "MEDICO CIRUJANO", "Ingeniero en Electronica"
+const CORTE_TITULO = /^(en|de|del|con|para|por|menci[oó]n|y|e)$/i;
+// La «a» que se agrega sigue la forma de la palabra: «LICENCIADO» → «LICENCIADA», «Licenciado» → «Licenciada»
+const letraA = p => (/\p{Ll}$/u.test(p) ? 'a' : 'A');
 function palabraSegunGenero(p, fem) {
-  const doble = p.match(/^(\p{L}+?)(O|OR)?\s*(?:\/|\()\s*(A|ORA)\)?$/u); // TECNÓLOGO/A, LICENCIADO(A), DOCTOR/A
+  const doble = p.match(/^(\p{L}+?)([oO]|[oO][rR])?\s*(?:\/|\()\s*([aA]|[oO][rR][aA])\)?$/u); // TECNOLOGO/A, Licenciado(a), DOCTOR/A
   if (doble) {
     const base = doble[1] + (doble[2] || '');
-    return fem ? (base.endsWith('O') ? base.slice(0, -1) + 'A' : base + 'A') : base;
+    return fem ? (/o$/i.test(base) ? base.slice(0, -1) + letraA(base) : base + letraA(base)) : base;
   }
   if (!fem) return p;
-  if (O_INVARIABLES.has(p)) return p;                                              // BACHILLERATO no es «BACHILLERATA»
-  if (/^\p{L}{3,}O$/u.test(p)) return p.slice(0, -1) + 'A';                    // LICENCIADO → LICENCIADA, MÉDICO → MÉDICA
-  if (/^\p{L}{3,}OR$/u.test(p) && !OR_INVARIABLES.has(p)) return p + 'A';        // DOCTOR → DOCTORA, PROFESOR → PROFESORA
-  return p;                                                                       // MAGÍSTER, OBSTETRIZ, CIVIL, GENERAL…
+  const k = norm(p);
+  if (O_INVARIABLES.has(k)) return p;                                              // BACHILLERATO no es «BACHILLERATA»
+  if (/^\p{L}{3,}o$/u.test(k)) return p.slice(0, -1) + letraA(p);              // LICENCIADO → LICENCIADA, Medico → Medica
+  if (/^\p{L}{3,}or$/u.test(k) && !OR_INVARIABLES.has(k)) return p + letraA(p); // DOCTOR → DOCTORA, Profesor → Profesora
+  return p;                                                                       // MAGISTER, OBSTETRIZ, CIVIL, GENERAL…
 }
 /**
  * Título profesional con la forma que corresponde al género ("LICENCIADO" → "LICENCIADA" si es Femenino).
@@ -196,7 +168,8 @@ export function generoOficial(v) {
 }
 
 // ----------------------------------------------------------------------------- tipos de campo
-const soloLetrasMayus = v => v.toUpperCase().replace(/[^\p{L} ]/gu, '').replace(/^ +/, '').replace(/ {2,}/g, ' ');
+// solo letras y espacios, sin cambiar mayúsculas/minúsculas (las tildes las quita crearCampo en todos los campos)
+const soloLetras = v => v.replace(/[^\p{L} ]/gu, '').replace(/^ +/, '').replace(/ {2,}/g, ' ');
 /**
  * filtro: limpia lo que se escribe (null = rechazar la tecla). alSalir: arreglo final al dejar el campo.
  * aviso: texto naranja junto al campo. teclado: teclado numérico en tabletas.
@@ -204,20 +177,27 @@ const soloLetrasMayus = v => v.toUpperCase().replace(/[^\p{L} ]/gu, '').replace(
 export const REGLAS = {
   cedula: { filtro: v => v.replace(/\D/g, '').slice(0, 10), aviso: avisoCedula, teclado: 'numeric', max: 10 },
   renovacion: { filtro: v => v.replace(/\D/g, '').slice(0, 2), teclado: 'numeric', max: 2 },
-  nombres: { filtro: soloLetrasMayus, alSalir: v => v.trim() },
-  apellidos: { filtro: soloLetrasMayus, alSalir: v => v.trim() },
-  titulo: { filtro: soloLetrasMayus, alSalir: v => conTildes(v.trim()), ayuda: 'Las tildes se agregan solas al salir del campo.' },
-  especialidad: { filtro: soloLetrasMayus, alSalir: v => conTildes(v.trim()), ayuda: 'Título de cuarto nivel (maestría, especialidad). Las tildes se agregan solas.' },
+  // código de la licencia (renovación: se conserva el de la última licencia emitida), p. ej. «C-2012»
+  // (en la licencia va en mayúsculas: llenador.planCodigo)
+  codigo: { filtro: v => v.replace(/[^A-Za-z0-9-]/g, '').slice(0, 10), max: 10, marcador: 'C-2012',
+    aviso: v => (!v ? 'Escriba el código de la última licencia emitida (se conserva); sin él, la licencia queda con «LOA».' : /^[A-Z]{1,3}-\d{2,6}$/i.test(v) ? ''
+      : `No tiene la forma de un código de licencia (p. ej. C-2012)${/^\d{10}$/.test(v) ? '; parece una cédula' : ''}: verifíquelo en la última licencia emitida. Mientras tanto, la licencia queda con «LOA».`),
+    ayuda: 'Va en la licencia impresa en lugar de «LOA» (código de la última licencia emitida).' },
+  // el nombre se escribe como se quiera: en la licencia sale en mayúsculas por la fórmula de la plantilla (MAYUSC)
+  nombres: { filtro: soloLetras, alSalir: v => v.trim() },
+  apellidos: { filtro: soloLetras, alSalir: v => v.trim() },
+  titulo: { filtro: soloLetras, alSalir: v => v.trim(), ayuda: 'Sin tildes, como en la licencia.' },
+  especialidad: { filtro: soloLetras, alSalir: v => v.trim(), ayuda: 'Título de cuarto nivel (maestría, especialidad). Sin tildes, como en la licencia.' },
   fecha_nacimiento: { filtro: mascaraFecha, aviso: avisoFecha, teclado: 'numeric', marcador: 'dd/mm/aaaa', max: 10 },
   celular: { filtro: v => v.replace(/[^0-9+*#]/g, ''), aviso: avisoTelefono, teclado: 'tel', max: 15 },
   correo: { filtro: v => v.replace(/[^A-Za-z0-9.!#$%&'*+/=?^_`{|}~@-]/g, ''), aviso: avisoCorreo, teclado: 'email' },
   // columnas de "Otras instituciones"
   ruc: { filtro: v => v.replace(/\D/g, '').slice(0, 13), aviso: avisoRuc, teclado: 'numeric', max: 13 },
-  practica_inst: { filtro: v => v.toUpperCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/ {2,}/g, ' '), alSalir: v => v.trim() },
+  practica_inst: { filtro: v => v.replace(/[^\p{L}\p{N} ]/gu, '').replace(/ {2,}/g, ' '), alSalir: v => v.trim() },
   horas: { filtro: v => { const d = v.replace(/\D/g, '').slice(0, 3); return +d > 168 ? null : d; }, teclado: 'numeric', max: 3,
     ayuda: 'Máximo 168 (horas de una semana).' },
   // filas de prácticas de la licencia (una línea por práctica)
-  lic_practica: { filtro: v => v.toLocaleUpperCase('es'), alSalir: lineas(l => l.trim()) },
+  lic_practica: { alSalir: lineas(l => l.trim()) },
   lic_energia: { alSalir: lineas(l => (/^\d+(?:[.,]\d+)?$/.test(l.trim()) ? `${l.trim()} kV` : l.trim().replace(/^(\d+(?:[.,]\d+)?)\s*kv$/i, '$1 kV'))),
     ayuda: 'Un número solo se completa con «kV».' },
   // como kV: un número solo se completa con «mA» (decisión del usuario 2026-12-16: la licencia debe decir «1000 mA»)

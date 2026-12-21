@@ -1,6 +1,7 @@
 {
   "name": "autorrelleno-licencias-web",
   "version": "1.0.0",
+  "versionPublica": "Beta 1.13",
   "private": true,
   "description": "Autorrelleno de licencias ocupacionales: versión web que funciona 100% en el navegador",
   "scripts": {

@@ -1,6 +1,6 @@
 // Llenado de la plantilla Excel con ExcelJS. Traducción de llenador.py + correcciones necesarias para ExcelJS.
 // No depende del navegador: recibe la plantilla y la foto ya leídas (las pruebas lo ejecutan en Node).
-import { norm } from './extractor.js';
+import { norm, sinTildes } from './extractor.js';
 import { variablesPracticas } from './practicas.js';
 
 export const TIPOS_PDF = { profesional: '1', especialista: '2', auxiliar: '3', mantenimiento: '4', osr: '5' };
@@ -129,6 +129,7 @@ export function planificar(ws, mt, v) {
       const f = aFecha(val);
       if (f instanceof Date) { val = f; formato = 'DD/MM/YYYY'; }
     }
+    if (typeof val === 'string') val = sinTildes(val); // la licencia va sin tildes (decisión 2026-12-21)
     if (typeof val === 'string' && /^0\d+$/.test(val)) formato = '@'; // conserva ceros a la izquierda
     escrituras.push({ col: col + 1, fila, encabezado: String(encabezados[col]).replace(/\s+/g, ' ').trim(), valor: val, formato });
   }
@@ -273,6 +274,49 @@ function ajustarTextosLargos(ws) {
   });
 }
 
+// ----------------------------------------------------------------------------- licencia impresa sin tildes
+/**
+ * La hoja imprimible (FORMATO) no lleva ninguna tilde (decisión 2026-12-21): ni en sus rótulos fijos («RENOVACIÓN N°»,
+ * «SUBSECRETARÍA…») ni en lo que muestran sus fórmulas (firmantes y cargos de la hoja de datos, «=DATOS!C2»,
+ * «=MAYUSC(LICENCIAA!C2)»…). Se quitan en el archivo generado, sin tocar la plantilla: los textos de FORMATO y los de
+ * las celdas a las que llegan sus fórmulas (de cualquier hoja). Mayúsculas/minúsculas y la ñ quedan como están.
+ * Los logos del encabezado/pie son imágenes: no se pueden cambiar.
+ */
+export function quitarTildesFormato(wb, hoja = 'FORMATO') {
+  const ws = wb.getWorksheet(hoja);
+  if (!ws) return;
+  const REF = /(?:'([^']+)'|([A-Za-z_][\w.]*))?(!)?\$?([A-Z]{1,3})\$?(\d+)(?::\$?([A-Z]{1,3})\$?(\d+))?/g;
+  const vistas = new Set();
+  const limpiar = celda => {
+    const v = celda.value;
+    if (typeof v === 'string') { const t = sinTildes(v); if (t !== v) celda.value = t; } else if (v && v.richText) {
+      celda.value = { ...v, richText: v.richText.map(x => ({ ...x, text: sinTildes(x.text) })) };
+    }
+  };
+  const seguir = (h, celda) => {
+    const clave = `${h.name}!${celda.address}`;
+    if (vistas.has(clave)) return;
+    vistas.add(clave);
+    const v = celda.value;
+    const formula = v && typeof v === 'object' ? v.formula || (v.sharedFormula ? celda.formula : null) : null;
+    if (!formula) { limpiar(celda); return; }
+    for (const m of String(formula).replace(/"[^"]*"/g, '""').matchAll(REF)) {
+      const destino = m[3] ? wb.getWorksheet(m[1] || m[2]) : h;
+      if (!destino) continue;
+      const [c1, f1] = [letraANum(m[4]), +m[5]];
+      const [c2, f2] = m[6] ? [letraANum(m[6]), +m[7]] : [c1, f1];
+      if ((c2 - c1 + 1) * (f2 - f1 + 1) > 400) continue; // rangos grandes: no aparecen en estas plantillas
+      for (let f = f1; f <= f2; f++) for (let c = c1; c <= c2; c++) seguir(destino, destino.getCell(f, c));
+    }
+    // texto fijo dentro de la fórmula: ="RENOVACIÓN "&A1
+    if (/"[^"]*[^\x00-\x7FñÑ°º][^"]*"/.test(formula)) {
+      const nueva = String(formula).replace(/"[^"]*"/g, t => sinTildes(t));
+      celda.value = v.sharedFormula && !v.formula ? { sharedFormula: v.sharedFormula } : { formula: nueva };
+    }
+  };
+  ws.eachRow({ includeEmpty: false }, fila => fila.eachCell({ includeEmpty: false }, c => seguir(ws, c)));
+}
+
 // ----------------------------------------------------------------------------- foto
 const letraANum = l => [...l].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
 // ancho en píxeles como lo dibuja Excel con Calibri 11 (dígito de 7 px)
@@ -310,7 +354,7 @@ export function medidasFoto(ws, cfg, anchoImg, altoImg) {
  * @param foto null o {datos: Uint8Array, extension: 'jpeg'|'png', ancho, alto} (ya reducida/rotada si hace falta)
  * @returns {archivo: Uint8Array, nombre, avisos, escrituras}
  */
-export async function llenar(libs, { datos, tipo, mapeo, plantilla, foto, firmantes }) {
+export async function llenar(libs, { datos, tipo, mapeo, plantilla, foto, firmantes, codigo = '' }) {
   const { ExcelJS, JSZip } = libs;
   const mt = mapeo.tipos[String(tipo)];
   const v = variables(datos, mt);
@@ -319,16 +363,18 @@ export async function llenar(libs, { datos, tipo, mapeo, plantilla, foto, firman
   prepararLibro(ExcelJS, wb);
   const ws = wb.getWorksheet(mt.hoja_datos);
   const { escrituras, avisos } = planificar(ws, mt, v);
-  escrituras.push(...planFirmantes(ws, parseInt(mt.fila_datos, 10), firmantes, mapeo));
+  escrituras.push(...planFirmantes(ws, parseInt(mt.fila_datos, 10), firmantes, mapeo), ...planCodigo(wb, mt, codigo));
   const llenaEsp = mt.columnas.some(c => c.valor.includes('{especialidad}'));
   avisos.unshift(`Fechas de emisión/actualización/expiración${llenaEsp ? '' : ', especialidad'} NO se llenan. Los firmantes son los de la oficina técnica y los indicados en el paso 1. Revíselas.`);
   for (const e of escrituras) {
-    const celda = ws.getCell(e.fila, e.col);
+    const celda = (e.hoja ? wb.getWorksheet(e.hoja) : ws).getCell(e.fila, e.col);
     celda.value = e.valor;
     // copia del estilo: ExcelJS comparte objetos de estilo entre celdas y cambiar uno contagia a los demás
     if (e.formato) celda.style = { ...celda.style, numFmt: e.formato };
+    if (e.reducir) celda.style = { ...celda.style, alignment: { ...(celda.alignment || {}), wrapText: false, shrinkToFit: true } };
   }
   ajustarTextosLargos(wb.getWorksheet(mt.foto?.hoja || 'FORMATO'));
+  quitarTildesFormato(wb, mt.foto?.hoja || 'FORMATO');
   let recorte = null;
   if (foto) {
     try {
@@ -358,6 +404,33 @@ export async function llenar(libs, { datos, tipo, mapeo, plantilla, foto, firman
   }
   const archivo = await postProcesar(JSZip, await wb.xlsx.writeBuffer(), plantilla, recorte);
   return { archivo, nombre: nombreArchivo(mapeo, v), avisos, escrituras };
+}
+
+// ----------------------------------------------------------------------------- código de la licencia (renovación)
+/**
+ * Celda del código en la licencia impresa: la que está encima y a la izquierda del rótulo «LICENCIA N°» /
+ * «AUTORIZACIÓN N°» (en las plantillas lleva «LOA», «LOB» u «OSR»; en las licencias emitidas, p. ej. «C-2012»).
+ * Devuelve {hoja, fila, col, texto} o null.
+ */
+export function celdaCodigo(wb, mt) {
+  const hoja = mt.foto?.hoja || 'FORMATO';
+  const ws = wb.getWorksheet(hoja);
+  if (!ws) return null;
+  let res = null;
+  ws.eachRow({ includeEmpty: false }, fila => fila.eachCell({ includeEmpty: false }, c => {
+    if (res || !/^(licencia|autorizacion) n[°º]$/.test(norm(textoCelda(c.value) ?? '').replace(/\s+/g, ' ').trim())) return;
+    const destino = ws.getCell(+c.row - 1, c.col - 1);
+    const texto = textoCelda(destino.value);
+    if (+c.row > 1 && c.col > 1 && typeof texto === 'string' && /^[A-Z]{2,4}$/.test(texto.trim())) res = { hoja, fila: +c.row - 1, col: c.col - 1, texto: texto.trim() };
+  }));
+  return res;
+}
+/** Escritura del código de la licencia anterior (renovación: se conserva). Sin código, la plantilla queda como está. */
+export function planCodigo(wb, mt, codigo) {
+  const v = String(codigo || '').trim();
+  const c = v ? celdaCodigo(wb, mt) : null;
+  // la celda está pensada para «LOA»: «Reducir hasta ajustar» para que un código largo («G-4344») no quede cortado
+  return c ? [{ hoja: c.hoja, fila: c.fila, col: c.col, encabezado: 'Código de la licencia (renovación)', valor: v.toUpperCase(), formato: null, reducir: true }] : [];
 }
 
 /** Vista previa sin generar el archivo: qué columnas se llenarán con qué valores. */
@@ -401,13 +474,14 @@ export function planFirmantes(ws, fila, firmantes, mapeo = {}) {
   const enc = n => textoDe(ws.getCell(1, n).value);
   const poner = (f, n, valor) => res.push({ col: n, fila: f, encabezado: `${enc(n)}${f !== fila ? ' (siglas)' : ''}`, valor, formato: null });
   const limpio = x => String(x ?? '').replace(/\s+/g, ' ').trim();
-  const ini = x => limpio(x).toLocaleUpperCase('es').replace(/[^A-ZÁÉÍÓÚÑ]/g, '');
+  const ini = x => sinTildes(limpio(x)).toLocaleUpperCase('es').replace(/[^A-ZÑ]/g, '');
   const ofi = mapeo.oficinas?.[firmantes.oficina] || {};
   const resp = limpio(firmantes.responsable) || limpio(ofi.responsable);
   const respIni = ini(firmantes.respIniciales) || (limpio(firmantes.responsable) ? '' : ini(ofi.iniciales));
   const elab = limpio(firmantes.elaborado);
-  for (const n of c.responsable) poner(fila, n, resp ? resp.toLocaleUpperCase('es') : null);
-  for (const n of c.elaborado) poner(fila, n, elab ? elab.toLocaleUpperCase('es') : null);
+  // los firmantes van en mayúsculas (como en la plantilla) y sin tildes
+  for (const n of c.responsable) poner(fila, n, resp ? sinTildes(resp).toLocaleUpperCase('es') : null);
+  for (const n of c.elaborado) poner(fila, n, elab ? sinTildes(elab).toLocaleUpperCase('es') : null);
   if (c.siglas) {
     const m = textoDe(ws.getCell(fila + 1, c.siglas).value).match(SIGLAS);
     const dir = m?.[3] || ini(mapeo.siglas_direccion);
