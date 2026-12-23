@@ -7,18 +7,25 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import ExcelJS from 'exceljs';
-import { catalogoDeLibro } from './src/practicas.js';
+import { catalogoDeLibro, leerMatriz, filasDeHoja, hojaMatriz, combinarCatalogos } from './src/practicas.js';
+import { hojaBaseDatos, encabezadoDeHoja } from './src/baseDatos.js';
 import { buscarPlantilla, celdasEnFormato } from './src/llenador.js';
+import { norm } from './src/extractor.js';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(WEB, '..');
 const DIR_PLANTILLAS = path.join(RAIZ, 'plantillas');
 
+const mapeo = JSON.parse(fs.readFileSync(path.join(RAIZ, 'mapeo.json'), 'utf8'));
+// solo las plantillas que reconoce el mapeo (patron_archivo): un borrador o ejemplo con datos reales que esté en la
+// carpeta NO se incluye en la página publicada
+const patrones = Object.values(mapeo.tipos).map(mt => norm(mt.patron_archivo));
 const plantillas = {};
 for (const f of fs.readdirSync(DIR_PLANTILLAS).sort()) {
-  if (f.toLowerCase().endsWith('.xlsx') && !f.startsWith('~$')) plantillas[f] = fs.readFileSync(path.join(DIR_PLANTILLAS, f)).toString('base64');
+  if (!f.toLowerCase().endsWith('.xlsx') || f.startsWith('~$')) continue;
+  if (!patrones.some(p => norm(f).startsWith(p))) { console.log(`(No se incluye en la página: plantillas/${f})`); continue; }
+  plantillas[f] = fs.readFileSync(path.join(DIR_PLANTILLAS, f)).toString('base64');
 }
-const mapeo = JSON.parse(fs.readFileSync(path.join(RAIZ, 'mapeo.json'), 'utf8'));
 // una plantilla por tipo; se anota qué campos se ven en la hoja FORMATO (el largo máximo solo se controla en esos)
 for (const [t, mt] of Object.entries(mapeo.tipos)) {
   const nombre = buscarPlantilla(Object.keys(plantillas), mt);
@@ -41,6 +48,35 @@ if (fs.existsSync(ARCHIVO_CATALOGO)) {
   console.log(`Catálogo: ${catalogo.length} técnicas${sinTipo ? ` (${sinTipo} sin tipo de fuente)` : ''}, ${catalogo.filter(r => r.valores).length} con valores.`);
 } else {
   console.warn('Atención: no se encontró Clasificacion_practicas_categoria_riesgo.xlsx: la página no tendrá catálogo de prácticas.');
+}
+
+// Matriz de prácticas (2026-12-22): manda sobre el catálogo anterior (nombres, requisitos, radioisótopos); del anterior
+// queda el tipo de fuente. El .xlsx NO se sube a GitHub (su hoja «base de datos» tendrá datos personales): de él se guarda
+// en matriz_practicas.json (sí se sube) solo la hoja de prácticas y el ENCABEZADO de la base de datos, nunca sus filas.
+const ARCHIVO_MATRIZ = path.join(RAIZ, 'MATRIZ DE PRACTICAS-TECNICAS Y FORMATO BASE DE DATOS.xlsx');
+const RESPALDO_MATRIZ = path.join(RAIZ, 'matriz_practicas.json');
+let matriz = null, encabezadoBD = null;
+if (fs.existsSync(ARCHIVO_MATRIZ)) {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(ARCHIVO_MATRIZ);
+  const hm = hojaMatriz(wb);
+  if (!hm) throw new Error('La matriz no tiene la hoja de prácticas (encabezados PRÁCTICA / TÉCNICA / CAPACITACIÓN).');
+  matriz = leerMatriz(filasDeHoja(hm));
+  const hb = hojaBaseDatos(wb);
+  encabezadoBD = hb ? encabezadoDeHoja(hb) : null;
+  fs.writeFileSync(RESPALDO_MATRIZ, `${JSON.stringify({ _origen: path.basename(ARCHIVO_MATRIZ), _nota: 'Generado por construir.js: solo la hoja de prácticas y el encabezado de la base de datos (sin filas de datos).', matriz, encabezadoBD }, null, 1)}\n`);
+} else if (fs.existsSync(RESPALDO_MATRIZ)) {
+  ({ matriz, encabezadoBD } = JSON.parse(fs.readFileSync(RESPALDO_MATRIZ, 'utf8')));
+  console.log('Matriz: se usa matriz_practicas.json (no está el .xlsx de la matriz).');
+}
+if (matriz) {
+  const { catalogo: combinado, sinPareja, soloAnterior } = combinarCatalogos(catalogo, matriz);
+  catalogo = combinado;
+  console.log(`Matriz: ${matriz.length} técnicas; ${catalogo.filter(r => r.isotopos.length).length} con radioisótopos; base de datos: ${encabezadoBD ? `${encabezadoBD.columnas} columnas` : 'sin hoja'}.`);
+  if (sinPareja.length) console.warn(`  Sin tipo de fuente (fila de la licencia: la elige el técnico): ${sinPareja.join('; ')}`);
+  if (soloAnterior.length) console.warn(`  Del catálogo anterior que la matriz ya no trae (no se usan): ${soloAnterior.join('; ')}`);
+} else {
+  console.warn('Atención: no se encontró la matriz de prácticas ni matriz_practicas.json: se usa solo el catálogo anterior.');
 }
 
 // Lector de imágenes (OCR): núcleo de Tesseract con WebAssembly incluido + modelo de español (comprimido)
@@ -80,7 +116,7 @@ const recursos = {
     });
     b.onResolve({ filter: /^recursos:datos$/ }, a => ({ path: a.path, namespace: 'recursos' }));
     b.onLoad({ filter: /.*/, namespace: 'recursos' }, () => ({
-      contents: `export const plantillas = ${JSON.stringify(plantillas)};\nexport const mapeo = ${JSON.stringify(mapeo)};\nexport const catalogo = ${JSON.stringify(catalogo)};`,
+      contents: `export const plantillas = ${JSON.stringify(plantillas)};\nexport const mapeo = ${JSON.stringify(mapeo)};\nexport const catalogo = ${JSON.stringify(catalogo)};\nexport const encabezadoBD = ${JSON.stringify(encabezadoBD)};`,
       loader: 'js',
     }));
   },

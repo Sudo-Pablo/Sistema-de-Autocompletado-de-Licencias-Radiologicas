@@ -1,5 +1,5 @@
 {
- "_instrucciones": "Mapeo editable. Para cada tipo de licencia: 'hoja_datos' es la hoja donde se escriben los datos (fila 'fila_datos', contando desde 1). Cada elemento de 'columnas' busca la columna cuyo ENCABEZADO (fila 1) contiene el texto indicado (sin importar tildes ni mayúsculas); 'ocurrencia' sirve cuando el mismo encabezado se repite (1 = la primera). 'valor' es el texto a escribir: entre llaves van los campos del PDF, p.ej. {nombres} {apellidos}. Si el valor queda vacío NO se escribe y se conserva lo que tenga la plantilla. Para dejar de llenar una columna, borre su línea. 'numero': true escribe el dato como número si es posible. En 'foto', 'ajuste': 'cubrir' llena todo el rango (recorta lo que sobra sin deformar) y 'contener' muestra la foto completa. 'max_caracteres' fija el largo máximo de un campo para que se lea en la licencia impresa (p. ej. 'especialidad' 53, 'titulo' 70; 'nombre_completo' cuenta apellidos y nombres juntos). Solo se controla si el campo se ve en la hoja FORMATO de la plantilla. Si se supera: el nombre y la profesión impiden generar hasta corregirlos; la especialidad deja generar, pero avisa que hay que ajustar el campo a mano en Excel. Lugares de trabajo: {institucion1}…{institucion8} uno por columna, o {instituciones} todos en una celda, uno por línea. Prácticas: {gen_practica} y {gen_tecnicas} (equipos generadores), {sel_practica}, {sel_tecnicas} y {sel_radioisotopo} (fuentes selladas), {abi_practica}, {abi_tecnicas} y {abi_radioisotopo} (fuentes abiertas); en las plantillas que aún los tienen (OSR): {gen_energia}, {gen_ma}, {sel_actividad}, {abi_actividad}; y {practicas} (todas, una por línea). Si la plantilla usa {..._tecnicas}, la práctica va sola en mayúsculas y sus técnicas en esa columna, una línea por práctica; si no, la técnica va entre paréntesis debajo de la práctica. Salen de las prácticas que el técnico asigna en la página según el catálogo Clasificacion_practicas_categoria_riesgo.xlsx; una fila sin prácticas (o una columna sin dato) se escribe como XXXXXXXX. Todo lo que se escribe va sin tildes y la hoja FORMATO se genera sin tildes.",
+ "_instrucciones": "Mapeo editable. Para cada tipo de licencia: 'hoja_datos' es la hoja donde se escriben los datos (fila 'fila_datos', contando desde 1). Cada elemento de 'columnas' busca la columna cuyo ENCABEZADO (fila 1) contiene el texto indicado (sin importar tildes ni mayúsculas); 'ocurrencia' sirve cuando el mismo encabezado se repite (1 = la primera). 'valor' es el texto a escribir: entre llaves van los campos del PDF, p.ej. {nombres} {apellidos}. Si el valor queda vacío NO se escribe y se conserva lo que tenga la plantilla. Para dejar de llenar una columna, borre su línea. 'numero': true escribe el dato como número si es posible. En 'foto', 'ajuste': 'cubrir' llena todo el rango (recorta lo que sobra sin deformar) y 'contener' muestra la foto completa. 'max_caracteres' fija el largo máximo de un campo para que se lea en la licencia impresa (p. ej. 'especialidad' 53, 'titulo' 70; 'nombre_completo' cuenta apellidos y nombres juntos). Solo se controla si el campo se ve en la hoja FORMATO de la plantilla. Si se supera: el nombre y la profesión impiden generar hasta corregirlos; la especialidad deja generar, pero avisa que hay que ajustar el campo a mano en Excel. Lugares de trabajo: {institucion1}…{institucion8} uno por columna, o {instituciones} todos en una celda, uno por línea. Prácticas: {gen_practica} y {gen_tecnicas} (equipos generadores), {sel_practica}, {sel_tecnicas} y {sel_radioisotopo} (fuentes selladas), {abi_practica}, {abi_tecnicas} y {abi_radioisotopo} (fuentes abiertas); {sel_bulto} y {abi_bulto}: tipo de bulto / categoría de bulto de la OSR (solo con prácticas de transporte o de importación y comercialización; si no, XXXXXXXX); si alguna plantilla volviera a tener esas columnas: {gen_energia}, {gen_ma}, {sel_actividad}, {abi_actividad}; y {practicas} (todas, una por línea). Si la plantilla usa {..._tecnicas}, la práctica va sola en mayúsculas y sus técnicas en esa columna, una línea por práctica; si no, la técnica va entre paréntesis debajo de la práctica (Especialista: {practicas}). Salen de las prácticas que el técnico asigna en la página según la matriz de prácticas; una fila sin prácticas (o una columna sin dato) se escribe como XXXXXXXX. Todo lo que se escribe va sin tildes y la hoja FORMATO se genera sin tildes.",
  "nombre_salida": "BORRADOR {apellidos} {nombres}.xlsx",
  "_oficinas": "Una sola plantilla por tipo de licencia (carpeta plantillas). Los firmantes dependen de la oficina técnica elegida en el paso 1: 'responsable' e 'iniciales' son el responsable de la OT que se propone por defecto (el técnico puede cambiarlo en la página y el navegador lo recuerda). Quien elabora la licencia (y el inspector) se escribe en el paso 1. Las siglas de la licencia quedan 'elaborado/responsable/' + 'siglas_direccion'.",
  "oficinas": {
@@ -559,50 +559,44 @@
      "valor": "{institucion1}"
     },
     {
-     "encabezado": "PRACTICA",
+     "encabezado": "PRACTICA (GENERADORES)",
      "ocurrencia": 1,
      "valor": "{gen_practica}"
     },
     {
-     "encabezado": "ENERGIA",
+     "encabezado": "TECNICAS (GENERADORES)",
      "ocurrencia": 1,
-     "valor": "{gen_energia}"
+     "valor": "{gen_tecnicas}"
     },
     {
-     "encabezado": "mA MAXIMO",
+     "encabezado": "PRACTICA/TECNICAS (FUENTE SELLADA)",
      "ocurrencia": 1,
-     "valor": "{gen_ma}",
-     "numero": true
-    },
-    {
-     "encabezado": "PRACTICA",
-     "ocurrencia": 2,
      "valor": "{sel_practica}"
     },
     {
-     "encabezado": "RADIOISOTOPO",
+     "encabezado": "RADIOISOTOPO (FUENTE SELLADA)",
      "ocurrencia": 1,
      "valor": "{sel_radioisotopo}"
     },
     {
-     "encabezado": "ACTIVIDAD MAXIMA",
+     "encabezado": "TIPO DE BULTO",
      "ocurrencia": 1,
-     "valor": "{sel_actividad}"
+     "valor": "{sel_bulto}"
     },
     {
-     "encabezado": "CAMPO DE APLICACION",
+     "encabezado": "PRACTICA/TECNICA (FUENTE ABIERTA)",
      "ocurrencia": 1,
      "valor": "{abi_practica}"
     },
     {
-     "encabezado": "RADIOISOTOPO",
-     "ocurrencia": 2,
+     "encabezado": "RADIOISOTOPO (FUENTE ABIERTA)",
+     "ocurrencia": 1,
      "valor": "{abi_radioisotopo}"
     },
     {
-     "encabezado": "ACTIVIDAD MAXIMA",
+     "encabezado": "TIPO DE BULTO",
      "ocurrencia": 2,
-     "valor": "{abi_actividad}"
+     "valor": "{abi_bulto}"
     },
     {
      "encabezado": "GENERO",

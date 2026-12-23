@@ -18,9 +18,20 @@ el paso 1. Las 15 plantillas anteriores (una por oficina) quedaron en `../planti
 | 1. Doble clic | `web/distribucion/AutorrellenoLicencias.html` | Copiarlo al computador del técnico (correo, USB, carpeta compartida) y abrirlo con doble clic. Funciona sin internet. |
 | 2. Página web | `docs/index.html` | Publicado con GitHub Pages. El técnico solo abre el enlace; la página trae todo incluido. |
 
-## Cuando cambie una plantilla, `mapeo.json` o el catálogo de prácticas
+## Cuando cambie una plantilla, `mapeo.json`, la matriz o el catálogo de prácticas
 
-Las plantillas, el mapeo y el catálogo (`Clasificacion_practicas_categoria_riesgo.xlsx`, en la raíz del proyecto) van **dentro** del HTML. Después de cambiarlos hay que reconstruir:
+Las plantillas, el mapeo, la matriz de prácticas y el catálogo van **dentro** del HTML. Los dos últimos están en la raíz del proyecto:
+- `MATRIZ DE PRACTICAS-TECNICAS Y FORMATO BASE DE DATOS.xlsx` (2026-12-22). **Manda:** nombres de prácticas y técnicas,
+  requisitos (curso básico de generadores / fuentes, examen desde la 2da renovación, examen específico, certificados
+  médico y psicológico) y radioisótopos con su actividad.
+- `Clasificacion_practicas_categoria_riesgo.xlsx`: de él solo se toma el tipo de fuente de cada técnica, es decir, en
+  qué fila de la licencia va.
+
+La MATRIZ **no se sube a GitHub**: está en `.gitignore`, porque su hoja «base de datos» tendrá datos personales. Al
+construir se escribe `matriz_practicas.json`, que sí se sube. Ese archivo guarda solo la hoja de prácticas y el
+**encabezado** de la base de datos, nunca sus filas. Sin el .xlsx, el build usa ese JSON.
+
+Después de cambiar cualquiera de estos archivos hay que reconstruir:
 
 ```
 cd web
@@ -66,7 +77,9 @@ La página pide solo los campos de cada fila que usa el mapeo del tipo (`camposD
 (`practicas.js`, opción `tecnicasAparte`) escribe la práctica sola, en mayúsculas, y sus técnicas aparte, una línea por
 práctica (sin técnica elegida: todas las de la práctica en esa fila). Mantenimiento: «INSTALACION Y MANTENIMIENTO» y
 técnicas con la sigla de cada práctica (`tecnicasMantenimiento`). Radioisótopo: el de la fuente declarada para esa práctica
-(`radioisotoposEn`) o, si no hay, el del catálogo. Una columna de una fila con prácticas que queda vacía se escribe
+(`radioisotoposEn`) con el rango de actividad que da la matriz para esa técnica («Ir-192: 444 GBq (12 Ci) – 555 GBq (15 Ci)»,
+varios separados por «; »). Si no se declara ninguno y la técnica tiene un solo radioisótopo en la matriz, se usa ese. Si no,
+queda vacío con un aviso, y el panel muestra los radioisótopos de la matriz. Una columna de una fila con prácticas que queda vacía se escribe
 XXXXXXXX, para que no quede el texto de ejemplo de la plantilla. Lo anterior de esta sección (técnica entre paréntesis,
 kV y mA) rige para OSR.
 
@@ -84,7 +97,59 @@ en Profesional A). El N° de renovación es 0 por defecto (la solicitud no lo tr
 Profesión: si la solicitud solo declara títulos de cuarto nivel, la profesión (tercer nivel) se toma de los documentos
 (registro SENESCYT o Dato Seguro). Si no aparece en ninguno, el campo queda vacío con un error en rojo: debe escribirla.
 
-Tras editar el catálogo ejecute `npm run build`: la consola dice cuántas técnicas leyó y cuántas tienen valores.
+Tras editar la matriz o el catálogo ejecute `npm run build`. La consola dice:
+- cuántas técnicas leyó;
+- cuáles de la matriz no tienen tipo de fuente (la fila la elige el técnico; hoy: Importación y comercialización – Para fuentes);
+- cuáles del catálogo anterior ya no están en la matriz.
+
+## Registro en la base de datos (paso 4)
+
+Cada licencia generada se registra en la base de datos personal del técnico (`baseDatos.js` y `registroBD.js`;
+decisión 2026-12-23). El flujo es el mismo en todos los navegadores:
+1. Al empezar el día, el técnico sube su Excel con la hoja «base de datos» o empieza uno nuevo con el encabezado de la matriz.
+2. El Excel queda en el navegador (IndexedDB) y cada licencia generada se agrega sola.
+3. Al terminar, «Terminar el día» descarga el Excel actualizado y lo quita del navegador. Al día siguiente se vuelve a subir.
+
+- **Una fila por licencia.** La clave es cédula + tipo + N° de renovación. Si se genera otra vez, se actualiza esa fila
+  y se conserva el ESTADO que haya puesto la Dirección.
+- **Qué se llena:** las columnas que conoce el sistema; ESTADO = BORRADOR; FECHA CIERRE = fecha de generación;
+  RESPONSABLE CIERRE = quien elabora (paso 1).
+- **Qué no se llena:** emisión, modificación, actualización, ampliación, expiración, observación, energía y mA.
+
+## OSR (plantilla de 2026-12-23)
+
+- **Generadores:** práctica y técnicas en columnas separadas, como Profesional A.
+- **Fuentes selladas y abiertas:** tres columnas.
+  - Práctica y debajo sus técnicas entre paréntesis, separadas por coma: «MEDIDORES NUCLEARES\n(FIJOS, PORTATILES)».
+  - Radioisótopo con su rango. Si la técnica no tiene radioisótopo en la matriz: XXXXXXXX.
+  - Tipo de bulto / categoría de bulto (`{sel_bulto}`, `{abi_bulto}`): solo con Transporte o Importación y
+    comercialización; si no, XXXXXXXX. Se toma de la solicitud si la trae (`bultoDeSolicitud`); si no, lo escribe el técnico.
+
+## Otros avisos
+
+- **Documentos ilegibles** (`documentosIlegibles`): un recuadro rojo en «Documentos del expediente» y un aviso listan
+  cada documento, incluida la solicitud, que no se pudo leer.
+  - Puede ser un escaneo sin texto reconocible o un archivo que no se abre (dañado o con error al abrirlo).
+  - Un archivo que el navegador no puede abrir no detiene el expediente: se lista con su motivo y el resto se lee.
+    Suele ser una ruta de más de 260 caracteres en Windows; la solución es mover el expediente a una carpeta más
+    corta (`clasificar` y `motivoNoAbre` en `app.js`).
+- **Renovación, prácticas aumentadas** (`practicasAmpliadas`): las prácticas o técnicas que no figuran en la última
+  licencia emitida se muestran en el paso 4 y como aviso. El usuario puede agregarlas al renovar, sin ampliación previa.
+- **Práctica sin técnica elegida:** se agregan todas sus técnicas, con un aviso para revisar la vista previa.
+- **Relleno en equipos y fuentes:** «NA», «NINGUNO», «NN», «0», «XXX» o «N/D» se tratan como vacío. No se reportan
+  como práctica no reconocida ni piden energía (`sinDato` en `practicas.js`).
+- **Sinónimos de práctica** (`sinonimos`):
+  - «dental», «bucal», «panorámico», «periapical» y «cefalométrico» indican Radiodiagnóstico Odontológico;
+  - «Radiodiagnóstico» a secas indica el Médico.
+  - «humedad», «densidad» o «densímetro» indican Medidores Nucleares (portátiles).
+  - Errores de tipeo: una palabra de 7+ letras que difiere en una letra de una del catálogo se corrige
+    («convecional» → «convencional»).
+  - Si no se nombra veterinaria (ni animal), las técnicas veterinarias no compiten con las médicas.
+  - Relleno con explicación («NA por primera vez») también es vacío; «Na-22» no, porque es un radioisótopo.
+- **Mantenimiento sin prácticas declaradas:** se sugiere «Instalación y mantenimiento». Es para equipos generadores
+  si los documentos nombran rayos X, tomografía, etc., y para fuentes si nombran fuentes o radioisótopos.
+- **Importación y comercialización – Para fuentes:** la matriz no dice si es sellada o abierta. Un aviso lo explica y
+  ofrece botones: solo selladas, solo abiertas o las dos.
 
 > Edite las plantillas con Excel, nunca con openpyxl: openpyxl borra los logos del encabezado y del pie de página.
 
@@ -147,10 +212,17 @@ Todo se procesa en el navegador; nada sale del equipo.
   El técnico puede corregirla.
 - Vigencia (decisión de la Dirección): médico 3 meses; psicológico, generadores y fuentes 1 año, contados desde la emisión
   y comparados con la fecha del trámite. Qué certificados se exigen sale de las columnas de requisitos del catálogo.
-- Examen adicional (vigencia 1 año): Medicina Nuclear, Producción de radioisótopos, Radioterapia, Radiotrazadores,
-  Monitoreo NORM/TENORM, Transporte, Radiografía Industrial, Irradiadores, Perfilaje de pozos, Gestión de desechos,
-  Metrología y calibración, e Instalación y mantenimiento (y toda licencia de Mantenimiento). Si el catálogo tiene una columna
-  «Examen adicional», manda esa columna.
+- Qué certificados se exigen sale de la matriz:
+  - Médico: siempre.
+  - Psicológico: según la técnica. «Aplica (Categorías 1 y 2)» se muestra como dudoso, porque depende de la categoría
+    de las fuentes o equipos con que trabaje; lo decide el técnico.
+  - Generadores y/o fuentes: según la columna «CAPACITACIÓN (CURSO BÁSICO)».
+- Examen específico (antes «examen adicional», vigencia 1 año): solo las técnicas marcadas en la columna «EXAMEN
+  ESPECÍFICO» de la matriz, y toda licencia de Mantenimiento.
+- Desde la 2da renovación (N° de renovación ≥ 2), el examen de generadores / fuentes (vigencia 1 año) vale en lugar
+  del certificado del curso. El certificado del curso sigue valiendo si se presenta.
+  - Un examen se reconoce por «Nota de examen» sin «curso», «participación» ni «horas». Si habla de generadores o de
+    fuentes, es el que reemplaza al curso; si no, es el específico. El técnico puede corregir el tipo.
 - Capacitación: se exige en Mantenimiento (certificado del fabricante), Medicina Nuclear y Radioterapia; en lo demás solo
   si el título de tercer nivel no cubre la práctica (lo decide el técnico).
 - Certificado laboral (vigencia 3 meses): médicos especialistas en Radiodiagnóstico médico, Medicina nuclear,
@@ -228,8 +300,6 @@ lo que se ve en el pie de la página), haga `npm run build`, luego en GitHub Des
 
 ## Pruebas (para quien mantenga el código)
 
-- `npm run prueba-extractor -- <carpeta_expedientes> <carpeta_base_python>`: compara la lectura del PDF con la de Python.
-- `npm run prueba-excel -- <carpeta_expedientes> <esperado_llenado.json> <salida>`: compara el plan de llenado y genera archivos Excel.
 - `node pruebas/prueba_navegadores.js <carpeta_expedientes> <salida> [n]`: prueba Chrome, Edge, Firefox y WebKit (Safari), con doble clic y por web.
   Elige «Primera vez» en el menú inicial; con la variable `TRAMITE=renovacion` prueba el modo Renovación.
   La primera vez instale los navegadores con `npx playwright install chromium firefox webkit`.

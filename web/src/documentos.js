@@ -9,7 +9,9 @@ export const TIPOS_DOC = {
   psicologico: 'Certificado psicológico',
   generadores: 'Certificado de generadores',
   fuentes: 'Certificado de fuentes',
-  examen_adicional: 'Aprobación del examen adicional',
+  examen_generadores: 'Examen de generadores',
+  examen_fuentes: 'Examen de fuentes',
+  examen_especifico: 'Aprobación del examen específico',
   capacitacion: 'Certificado de capacitación',
   titulo: 'Título / registro SENESCYT',
   examen: 'Exámenes médicos (laboratorio)',
@@ -24,12 +26,15 @@ export const TIPOS_DOC = {
 };
 // Vigencia en meses desde la emisión, comparada con la fecha ORIGINAL del trámite, aunque el documento se haya subido
 // después en una subsanación (decisiones de la Dirección, 2026-12-14; formatos de requisitos)
-export const VIGENCIA_MESES = { medico: 3, psicologico: 12, generadores: 12, fuentes: 12, examen_adicional: 12, laboral: 3 };
+// Los exámenes de generadores y de fuentes (desde la 2da renovación reemplazan al curso) también valen 1 año (2026-12-22)
+export const VIGENCIA_MESES = { medico: 3, psicologico: 12, generadores: 12, fuentes: 12, examen_generadores: 12, examen_fuentes: 12, examen_especifico: 12, laboral: 3 };
 // Requisitos -> tipo de documento
 export const REQUISITO_A_DOC = { medico: 'medico', psicologico: 'psicologico', generadores: 'generadores', fuentes: 'fuentes',
-  examen_adicional: 'examen_adicional', capacitacion: 'capacitacion', laboral: 'laboral', licencia_anterior: 'licencia_anterior' };
+  examen_especifico: 'examen_especifico', capacitacion: 'capacitacion', laboral: 'laboral', licencia_anterior: 'licencia_anterior' };
+// Desde la 2da renovación, el examen puede presentarse en lugar del curso (el certificado del curso sigue valiendo)
+export const EXAMEN_EN_LUGAR_DE = { generadores: 'examen_generadores', fuentes: 'examen_fuentes' };
 // artículo de cada documento en los avisos («falta la última licencia emitida»)
-const ARTICULO = { examen_adicional: 'la', licencia_anterior: 'la' };
+const ARTICULO = { examen_especifico: 'la', licencia_anterior: 'la' };
 
 // ----------------------------------------------------------------------------- clasificación
 // [tipo, expresión, puntos]. En el nombre del archivo pesan menos que en el texto (los nombres los pone el solicitante).
@@ -52,9 +57,10 @@ const EN_TEXTO = [
   ['examen', t => (t.match(/hemograma|hematocrito|hemoglobina|leucocitos|plaquetas|glucosa|creatinina|valores? de referencia|rango de referencia/g) || []).length >= 2, 6],
   ['generadores', /generadores? de radiacion|rayos x,? neutrones|seguridad radiologica.{0,40}generador/, 6],
   ['fuentes', /fuentes? radiactivas?|material(es)? radiactivos?|fuentes? (selladas|abiertas)/, 6],
-  // examen adicional del Ministerio: certificado con «Nota de examen» que no es de un curso (p. ej. «EXAMEN MANTENIMIENTO RAYOS X»)
-  ['examen_adicional', t => /nota de examen/.test(t) && !/curso|participacion/.test(t), 9],
-  ['examen_adicional', /examen adicional|aprobacion del examen/, 6],
+  // examen del Ministerio: certificado con «Nota de examen» que no es de un curso (p. ej. «EXAMEN MANTENIMIENTO RAYOS X»).
+  // Si es el de generadores o el de fuentes se decide abajo (en clasificar)
+  ['examen_especifico', t => esExamen(t), 9],
+  ['examen_especifico', /examen (adicional|especifico)|aprobacion del examen/, 6],
   ['correo', /mail\.google|\basunto:|\benviado:|escribio:|\bpara:.{0,80}@/, 5],
   ['capacitacion', /capacitacion|curso|webinar|participacion|constancia|horas|aprob(o|ado|ar)|certificate|course|training/, 2],
   ['titulo', /senescyt|registro (de|del) titulo|titulo (de tercer|profesional)|educacion superior|ciencia,? tecnologia/, 5],
@@ -63,6 +69,11 @@ const EN_TEXTO = [
   ['laboral', /certific[oa]\w* que\W.{0,80}(labora|trabaja|presta sus servicios)|relacion (de dependencia|laboral)|certificado laboral|(trabaja|labora) (para|en) .{0,60}en calidad de/, 5],
 ];
 
+/** ¿Es la aprobación de un examen (no un curso)? */
+function esExamen(t) {
+  return /nota de examen|nota del examen|aprobacion del examen|aprobo el examen|rindio (el|un) examen|examen de (conocimientos|suficiencia|aptitud)/.test(t)
+    && !/\bcurso\b|participacion|\bhoras\b/.test(t);
+}
 /** Tipo más probable de un documento: {tipo, puntos}. Lo reconoce por el texto y, con menos peso, por el nombre del archivo. */
 export function clasificar(nombre, texto) {
   const n = norm(String(nombre || '').replace(/^.*[\\/>]/, '').replace(/\.[^.]+$/, '')).replace(/[_]+/g, ' ');
@@ -75,6 +86,13 @@ export function clasificar(nombre, texto) {
   if (pts.capacitacion && Math.max(pts.generadores || 0, pts.fuentes || 0) >= 6) pts.capacitacion = Math.min(pts.capacitacion, 2);
   const orden = Object.entries(pts).sort((a, b) => b[1] - a[1]);
   if (!orden.length || orden[0][1] < 3) return { tipo: 'otro', puntos: orden[0]?.[1] || 0 };
+  // un examen sobre generadores o fuentes (sin decir «específico») es el que reemplaza al curso desde la 2da renovación
+  const examenNombre = /examen/.test(n) && !/curso/.test(n);
+  if ((orden[0][0] === 'examen_especifico' || (examenNombre && ['generadores', 'fuentes'].includes(orden[0][0]))) && !/especifico/.test(`${n} ${t}`)) {
+    const gen = /generadores? de radiacion|rayos x,? neutrones/.test(t) || (examenNombre && /generador/.test(n));
+    const fue = /fuentes? radiactivas?|emisores de radiacion|material(es)? radiactivos?/.test(t) || (examenNombre && /\bfuentes?\b/.test(n));
+    if (gen !== fue) return { tipo: gen ? 'examen_generadores' : 'examen_fuentes', puntos: orden[0][1] };
+  }
   return { tipo: orden[0][0], puntos: orden[0][1] };
 }
 
@@ -202,10 +220,13 @@ export function listaDeControl(documentos, requisitos, datos) {
   const RANGO = { vigente: 0, sin_vigencia: 1, sin_fecha: 2, posterior: 3, vencido: 4 };
   for (const [req, tipo] of Object.entries(REQUISITO_A_DOC)) {
     const exige = requisitos?.[req]?.valor || (req === 'capacitacion' ? 'Depende del título' : '');
-    const docs = documentos.filter(d => d.tipo === tipo).map(d => ({ ...d, ...vigencia(tipo, d.emision, tramite),
+    // desde la 2da renovación vale también el examen en lugar del curso (requisitos[req].aceptaExamen, lo decide la página)
+    const tipos = [tipo, ...(requisitos?.[req]?.aceptaExamen && EXAMEN_EN_LUGAR_DE[req] ? [EXAMEN_EN_LUGAR_DE[req]] : [])];
+    const docs = documentos.filter(d => tipos.includes(d.tipo)).map(d => ({ ...d, ...vigencia(d.tipo, d.emision, tramite),
       ...(tipo === 'licencia_anterior' ? { vence: leerLicenciaAnterior(d.texto).expiracion } : {}) }))
       .sort((a, b) => RANGO[a.estado] - RANGO[b.estado] || (b.persona?.coincide ? 1 : 0) - (a.persona?.coincide ? 1 : 0));
-    filas.push({ requisito: req, tipo, exige, por: requisitos?.[req]?.por || [], doc: docs[0] || null, otros: docs.slice(1) });
+    filas.push({ requisito: req, tipo, exige, por: requisitos?.[req]?.por || [], nota: requisitos?.[req]?.nota || '',
+      aceptaExamen: tipos.length > 1, doc: docs[0] || null, otros: docs.slice(1) });
   }
   return filas;
 }
@@ -216,12 +237,15 @@ export function avisosDocumentos(lista, datos) {
   const tramite = datos.fecha_solicitud ? ddmmaaaa(aDate(datos.fecha_solicitud)) : '';
   if (!tramite) res.push('no se encontró la fecha del trámite en la solicitud: no se puede calcular la vigencia de los certificados.');
   for (const f of lista) {
-    const nombre = TIPOS_DOC[f.tipo], art = ARTICULO[f.tipo] || 'el';
+    let nombre = TIPOS_DOC[f.tipo];
+    const art = ARTICULO[f.tipo] || 'el';
     if (f.requisito === 'capacitacion' && f.exige !== 'Sí') continue;
     const exige = f.exige === 'Sí', dudoso = f.exige === 'Sin información';
-    if (!f.doc) { if (exige) res.push(`falta ${art} ${nombre.toLowerCase()} (${f.tipo === 'licencia_anterior' ? 'requisito de la renovación' : f.por?.some(p => /renovaci/.test(p)) ? `se exige por: ${f.por.join(', ')}` : 'lo exige el catálogo para las prácticas asignadas'}).`); else if (dudoso) res.push(`no se encontró ${nombre.toLowerCase()}; el catálogo no indica si se exige: verifique.`); continue; }
+    const falta = f.aceptaExamen ? `${art} ${nombre.toLowerCase()} o el ${TIPOS_DOC[EXAMEN_EN_LUGAR_DE[f.requisito]].toLowerCase()} (desde la 2da renovación vale cualquiera de los dos)` : `${art} ${nombre.toLowerCase()}`;
+    if (!f.doc) { if (exige) res.push(`falta ${falta} (${f.tipo === 'licencia_anterior' ? 'requisito de la renovación' : f.por?.some(p => /renovaci/.test(p)) ? `se exige por: ${f.por.join(', ')}` : 'lo exige la matriz de prácticas para las prácticas asignadas'}).`); else if (dudoso) res.push(`no se encontró ${nombre.toLowerCase()}; ${f.nota ? `${f.nota} (${f.por.join(', ')})` : 'la matriz no indica si se exige: verifique'}.`); continue; }
     if (!exige && !dudoso) continue;
     const d = f.doc;
+    nombre = TIPOS_DOC[d.tipo] || nombre; // el examen presentado en lugar del curso
     if (d.estado === 'vencido') res.push(`${nombre} vencido: emitido el ${d.emision}, válido hasta el ${d.vence} (trámite del ${tramite}).`);
     else if (d.estado === 'sin_fecha') res.push(`${nombre} («${d.nombre}»): no se pudo leer la fecha de emisión: escríbala para calcular la vigencia.`);
     if (d.persona && d.persona.legible && !d.persona.coincide) res.push(`${nombre} («${d.nombre}»): no se encontró el nombre ni la cédula del solicitante en el documento: verifique que sea suyo.`);

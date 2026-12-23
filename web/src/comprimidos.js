@@ -3,6 +3,7 @@
 import JSZip from 'jszip';
 import { createExtractorFromData } from 'node-unrar-js/esm/index.esm.js';
 import { unrarWasm } from 'recursos:unrar';
+import { tipoMime, avisoFormato } from './formatos.js';
 
 export const EXT_COMPRIMIDO = /\.(zip|rar)$/i;
 const OTROS_COMPRIMIDOS = /\.(7z|tar|gz|tgz|bz2|xz)$/i;
@@ -11,7 +12,6 @@ const MAX_NIVEL = 3; // comprimido dentro de comprimido, hasta 3 niveles
 let wasm;
 const wasmBinary = () => (wasm ||= Uint8Array.from(atob(unrarWasm), c => c.charCodeAt(0)).buffer);
 
-const tipoMime = nombre => (/\.pdf$/i.test(nombre) ? 'application/pdf' : /\.png$/i.test(nombre) ? 'image/png' : /\.(jpe?g)$/i.test(nombre) ? 'image/jpeg' : 'application/octet-stream');
 
 /** Entradas de un .zip: [{nombre, bytes()}]. */
 async function entradasZip(bytes) {
@@ -55,6 +55,9 @@ export async function abrirComprimido(archivo, bytes, salida, { esUtil, conRuta,
         salida.avisos.push(`«${rutaHija}»: este tipo de comprimido no se puede abrir aquí (solo .zip y .rar). Descomprímalo y cargue los archivos.`);
       } else if (esUtil(e.nombre)) {
         salida.archivos.push(conRuta(new File([await e.bytes()], e.nombre, { type: tipoMime(e.nombre) }), rutaHija));
+      } else {
+        const aviso = avisoFormato(e.nombre, rutaHija); // Word, HEIC, etc.: se avisa cuál no se leyó
+        if (aviso) salida.avisos.push(aviso);
       }
     }
   } catch (err) {

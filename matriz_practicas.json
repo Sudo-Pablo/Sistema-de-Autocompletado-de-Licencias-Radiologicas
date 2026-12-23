@@ -1,0 +1,4373 @@
+{
+ "_origen": "MATRIZ DE PRACTICAS-TECNICAS Y FORMATO BASE DE DATOS.xlsx",
+ "_nota": "Generado por construir.js: solo la hoja de prácticas y el encabezado de la base de datos (sin filas de datos).",
+ "matriz": [
+  {
+   "practica": "Radioterapia",
+   "tecnica": "Teleterapia con LINAC",
+   "categoria": "1",
+   "isotopos": [],
+   "referencia": "6–18 MV 4–20 MeV",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Radioterapia",
+   "tecnica": "Teleterapia con fuentes radiactivas (Co-60)",
+   "categoria": "1",
+   "isotopos": [
+    {
+     "isotopo": "Co-60",
+     "actividad": "185–555 TBq / 5.000 – 15.000 Ci"
+    }
+   ],
+   "referencia": "~550 TBq 15 kCi",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Radioterapia",
+   "tecnica": "Tomoterapia",
+   "categoria": "1",
+   "isotopos": [],
+   "referencia": "6 MV",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Radioterapia",
+   "tecnica": "Simulador CT",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "150 kVp 300 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radioterapia",
+   "tecnica": "Simulador RX",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "150 kVp 1000 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radioterapia",
+   "tecnica": "Gammaknife (Teleterapia fija de múltiples haces)",
+   "categoria": "1",
+   "isotopos": [
+    {
+     "isotopo": "Co-60",
+     "actividad": "208,2 TBq (5627,1 Ci)"
+    }
+   ],
+   "referencia": "208,2 TBq (5627,1 Ci)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Radioterapia",
+   "tecnica": "Braquiterapia de alta/media tasa de dosis",
+   "categoria": "2",
+   "isotopos": [
+    {
+     "isotopo": "Ir-192",
+     "actividad": "444 GBq (12 Ci) – 555 GBq (15 Ci)"
+    },
+    {
+     "isotopo": "Sr-90",
+     "actividad": "37 MBq (1 mCi)"
+    }
+   ],
+   "referencia": "555 GBq (15 Ci)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Radioterapia",
+   "tecnica": "Braquiterapia de baja tasa",
+   "categoria": "3",
+   "isotopos": [
+    {
+     "isotopo": "I-125",
+     "actividad": "18,5 MBq (0,5 mCi) – 1,85 GBq (50 mCi)"
+    },
+    {
+     "isotopo": "Pd-103",
+     "actividad": "18,5 MBq (0,5 mCi) – 1,85 GBq (50 mCi)"
+    }
+   ],
+   "referencia": "1,85 GBq (50 mCi)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radioterapia",
+   "tecnica": "Braquiterapia con placas oculares e implantes permanentes de baja tasa de dosis",
+   "categoria": "4",
+   "isotopos": [
+    {
+     "isotopo": "I-125",
+     "actividad": "18,5 MBq (0,5 mCi) – 740 MBq (20 mCi)"
+    },
+    {
+     "isotopo": "Pd-103",
+     "actividad": "18,5 MBq (0,5 mCi) – 740 MBq (20 mCi)"
+    }
+   ],
+   "referencia": "740 MBq (20 mCi)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radioterapia",
+   "tecnica": "Terapia superficial con Rayos X",
+   "categoria": "1",
+   "isotopos": [],
+   "referencia": "300 kV / 30 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Radioterapia",
+   "tecnica": "Dosimetrista",
+   "categoria": "1",
+   "isotopos": [],
+   "referencia": "300 kV / 30 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Medicina Nuclear",
+   "tecnica": "Radiofarmacia",
+   "categoria": "2",
+   "isotopos": [
+    {
+     "isotopo": "Mo/Tc-99m",
+     "actividad": "1,85 GBq (50 mCi)"
+    },
+    {
+     "isotopo": "F-18",
+     "actividad": "555 MBq (15 mCi)"
+    },
+    {
+     "isotopo": "Ga-67",
+     "actividad": "370 MBq (10 mCi)"
+    },
+    {
+     "isotopo": "Ge-68/Ga-68",
+     "actividad": "370 MBq (10 mCi)"
+    },
+    {
+     "isotopo": "In-111",
+     "actividad": "370 MBq (10 mCi)"
+    },
+    {
+     "isotopo": "Tl-201",
+     "actividad": "185 MBq (5 mCi)"
+    },
+    {
+     "isotopo": "I-123",
+     "actividad": "370 MBq (10 mCi)"
+    },
+    {
+     "isotopo": "I-125",
+     "actividad": "370 MBq (10 mCi)"
+    },
+    {
+     "isotopo": "Y-88",
+     "actividad": "925 MBq (25 mCi)"
+    },
+    {
+     "isotopo": "H-3",
+     "actividad": "37 MBq (1 mCi)"
+    }
+   ],
+   "referencia": "",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Medicina Nuclear",
+   "tecnica": "Diagnóstico",
+   "categoria": "2",
+   "isotopos": [
+    {
+     "isotopo": "Mo/Tc-99m",
+     "actividad": "1,85 GBq (50 mCi)"
+    },
+    {
+     "isotopo": "F-18",
+     "actividad": "555 MBq (15 mCi)"
+    },
+    {
+     "isotopo": "Ga-67",
+     "actividad": "370 MBq (10 mCi)"
+    },
+    {
+     "isotopo": "Ge-68/Ga-68",
+     "actividad": "370 MBq (10 mCi)"
+    },
+    {
+     "isotopo": "In-111",
+     "actividad": "370 MBq (10 mCi)"
+    },
+    {
+     "isotopo": "Tl-201",
+     "actividad": "185 MBq (5 mCi)"
+    },
+    {
+     "isotopo": "I-123",
+     "actividad": "370 MBq (10 mCi)"
+    },
+    {
+     "isotopo": "I-125",
+     "actividad": "370 MBq (10 mCi)"
+    },
+    {
+     "isotopo": "Y-88",
+     "actividad": "925 MBq (25 mCi)"
+    },
+    {
+     "isotopo": "H-3",
+     "actividad": "37 MBq (1 mCi)"
+    }
+   ],
+   "referencia": "",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Medicina Nuclear",
+   "tecnica": "Terapia",
+   "categoria": "2",
+   "isotopos": [
+    {
+     "isotopo": "I-131",
+     "actividad": "9,25 GBq (250 mCi)"
+    },
+    {
+     "isotopo": "I-131 MIBG",
+     "actividad": "1,1 GBq (30 mCi)"
+    },
+    {
+     "isotopo": "Sm-153",
+     "actividad": "5,55 GBq (150 mCi)"
+    },
+    {
+     "isotopo": "Y-90",
+     "actividad": "7,4 GBq (200 mCi)"
+    },
+    {
+     "isotopo": "Lu-177",
+     "actividad": "7,4 GBq (200 mCi)"
+    },
+    {
+     "isotopo": "Sr-89",
+     "actividad": "370 MBq (10 mCi)"
+    },
+    {
+     "isotopo": "P-32",
+     "actividad": "185 MBq (5 mCi)"
+    },
+    {
+     "isotopo": "Re-186",
+     "actividad": "185 MBq (5 mCi)"
+    },
+    {
+     "isotopo": "W-188/Re-188",
+     "actividad": "185 MBq (5 mCi)"
+    }
+   ],
+   "referencia": "",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Medicina Nuclear",
+   "tecnica": "Radiosinoviortesis",
+   "categoria": "3",
+   "isotopos": [
+    {
+     "isotopo": "Y-90",
+     "actividad": "185–222 MBq (5–6 mCi)"
+    },
+    {
+     "isotopo": "Re-186",
+     "actividad": "74–185 MBq (2–5 mCi)"
+    },
+    {
+     "isotopo": "Er-169",
+     "actividad": "20–40 MBq (0,5–1 mCi)"
+    }
+   ],
+   "referencia": "",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Medicina Nuclear",
+   "tecnica": "Radioinmunoanálisis",
+   "categoria": "5",
+   "isotopos": [
+    {
+     "isotopo": "I-125",
+     "actividad": "37 kBq – 3,7 MBq (1–100 µCi)"
+    },
+    {
+     "isotopo": "I-131",
+     "actividad": "37 kBq – 1,85 MBq (1–50 µCi)"
+    }
+   ],
+   "referencia": "",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Medicina Nuclear",
+   "tecnica": "PET CT",
+   "categoria": "2",
+   "isotopos": [
+    {
+     "isotopo": "F-18",
+     "actividad": "555 MBq (15 mCi)"
+    },
+    {
+     "isotopo": "Ge-68/Ga-68",
+     "actividad": "370 MBq (10 mCi)"
+    }
+   ],
+   "referencia": "150 kV / 1000 22,2 GBq (600 mCi)",
+   "cursos": {
+    "generadores": true,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Medicina Nuclear",
+   "tecnica": "SPECT CT",
+   "categoria": "2",
+   "isotopos": [
+    {
+     "isotopo": "Mo/Tc-99m",
+     "actividad": "1,85 GBq (50 mCi) – 74 GBq (2000 mCi)"
+    }
+   ],
+   "referencia": "74 GBq (2000 mCi)",
+   "cursos": {
+    "generadores": true,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Medicina Nuclear",
+   "tecnica": "PET (Tomografía por emisión de positrones)",
+   "categoria": "3",
+   "isotopos": [
+    {
+     "isotopo": "F-18",
+     "actividad": "555 MBq (15 mCi)"
+    }
+   ],
+   "referencia": "555 MBq (15 mCi)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Medicina Nuclear",
+   "tecnica": "MEP (mamografía por emisión de positrones)",
+   "categoria": "3",
+   "isotopos": [
+    {
+     "isotopo": "F-18",
+     "actividad": "555 MBq (15 mCi)"
+    }
+   ],
+   "referencia": "555 MBq (15 mCi)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radiología Intervencionista",
+   "tecnica": "Angiografía",
+   "categoria": "2",
+   "isotopos": [],
+   "referencia": "130 kVp",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Radiología Intervencionista",
+   "tecnica": "Litotripcia",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "150 kV / 1000",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radiología Intervencionista",
+   "tecnica": "Intensificador de Imagen con Arco en C",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "130 kVp 300 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radiología Intervencionista",
+   "tecnica": "Hemodinamia e Intervencionismo Cardiovascular",
+   "categoria": "2",
+   "isotopos": [],
+   "referencia": "130 kVp 300 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Radiología Intervencionista",
+   "tecnica": "Intensificador de imagen Arco en C de uso veterinario",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "130 kVp 300 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radiodiagnóstico Médico",
+   "tecnica": "Tomografía Computarizada CT",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "150 kVp 300 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radiodiagnóstico Médico",
+   "tecnica": "Mamografía",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "50 kV ~190 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radiodiagnóstico Médico",
+   "tecnica": "Radiografía convencional fija/ Fluoroscopía",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "~130 kVp",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radiodiagnóstico Médico",
+   "tecnica": "Radiografía con equipo portátil de Rayos X",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "125 kVp 100 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radiodiagnóstico Médico",
+   "tecnica": "Radiografía con equipo móvil de Rayos X",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "125 kVp 100 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radiodiagnóstico Médico",
+   "tecnica": "Densitometría ósea",
+   "categoria": "4",
+   "isotopos": [],
+   "referencia": "140 kVp / 5 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radiodiagnóstico Odontológico",
+   "tecnica": "Radiografía con equipo Periapical",
+   "categoria": "5",
+   "isotopos": [],
+   "referencia": "70 kVp /7 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radiodiagnóstico Odontológico",
+   "tecnica": "Radiografía con equipo Panorámico-Cefalométrico",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "90 kVp 16 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radiodiagnóstico Odontológico",
+   "tecnica": "Tomografía Dental",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "120 kVp 20 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radiodiagnóstico Veterinario",
+   "tecnica": "Radiografía convencional fija",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "~150 kVp 1000",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radiodiagnóstico Veterinario",
+   "tecnica": "Tomografía",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "150 kVp 300 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radiodiagnóstico Veterinario",
+   "tecnica": "Radiografía con equipo portátil de Rayos X",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "125 kVp 100 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radiodiagnóstico Veterinario",
+   "tecnica": "Radiografía con equipo móvil de Rayos X",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "125 kVp 100 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radiodiagnóstico Veterinario",
+   "tecnica": "Densitometría ósea",
+   "categoria": "4",
+   "isotopos": [],
+   "referencia": "140 kVp / 5 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Radiografía Industrial",
+   "tecnica": "Gammagrafía Industrial",
+   "categoria": "1",
+   "isotopos": [
+    {
+     "isotopo": "Co-60",
+     "actividad": "5,7 TBq (154 Ci)"
+    },
+    {
+     "isotopo": "Ir-192",
+     "actividad": "4,44 TBq (120 Ci)"
+    },
+    {
+     "isotopo": "Cs-137",
+     "actividad": "4,07 TBq (110 Ci)"
+    },
+    {
+     "isotopo": "Se-75",
+     "actividad": ""
+    }
+   ],
+   "referencia": "5,7 TBq (154 Ci) 4,44 TBq (120 Ci) 3 TBq (80 Ci)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Radiografía Industrial",
+   "tecnica": "con Rayos X",
+   "categoria": "2",
+   "isotopos": [],
+   "referencia": "200 kV / 10 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Radiotrazador en la Industria",
+   "tecnica": "Radiotrazador",
+   "categoria": "3",
+   "isotopos": [
+    {
+     "isotopo": "H-3",
+     "actividad": "185kBq-75MBq((0,005mCi-2,03mCi)"
+    },
+    {
+     "isotopo": "Br-82",
+     "actividad": "370 MBq – 37 GBq (10 mCi – 1 Ci)"
+    },
+    {
+     "isotopo": "I-131",
+     "actividad": "370 MBq – 37 GBq (10 mCi – 1 Ci)"
+    },
+    {
+     "isotopo": "Tc-99m",
+     "actividad": "370 MBq – 37 GBq (10 mCi – 1 Ci)"
+    },
+    {
+     "isotopo": "Sc-46",
+     "actividad": "37–370 MBq (1–10 mCi)"
+    }
+   ],
+   "referencia": "370 GBq (10 Ci)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Irradiación Industrial",
+   "tecnica": "Irradiador con fuentes",
+   "categoria": "1",
+   "isotopos": [
+    {
+     "isotopo": "Co-60",
+     "actividad": "1850 TBq (50000 Ci)"
+    }
+   ],
+   "referencia": "1850 TBq (50000 Ci)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Irradiación Industrial",
+   "tecnica": "Irradiador autoblindado",
+   "categoria": "1",
+   "isotopos": [
+    {
+     "isotopo": "Cs-137",
+     "actividad": "185 TBq (5000 Ci)"
+    },
+    {
+     "isotopo": "Co-60",
+     "actividad": "9832.5 TBq (22,500 Ci)"
+    }
+   ],
+   "referencia": "185 TBq (5000 Ci) 9832.5 TBq (22,500 Ci)",
+   "cursos": {
+    "generadores": true,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Irradiación Industrial",
+   "tecnica": "Acelerador de partículas",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "10 MeV / 100 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Medidores Nucleares",
+   "tecnica": "Fijos",
+   "categoria": "3",
+   "isotopos": [
+    {
+     "isotopo": "Cs-137",
+     "actividad": "185 MBq (5 mCi) – 37 GBq (1 Ci)"
+    },
+    {
+     "isotopo": "Cf-252",
+     "actividad": "1,6 GBq (0,043 Ci)"
+    }
+   ],
+   "referencia": "37 GBq (1 Ci)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Medidores Nucleares",
+   "tecnica": "Portátiles",
+   "categoria": "3",
+   "isotopos": [
+    {
+     "isotopo": "Cs-137",
+     "actividad": "8 mCi (296 MBq)"
+    },
+    {
+     "isotopo": "Am-241/Be",
+     "actividad": "40 mCi (1,48 GBq)"
+    }
+   ],
+   "referencia": "40 mCi (1,48 GBq)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Medidores Nucleares",
+   "tecnica": "Con Rayos X",
+   "categoria": "4",
+   "isotopos": [],
+   "referencia": "150 kV / 1000",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Perfilaje de pozos",
+   "tecnica": "Con fuentes",
+   "categoria": "2",
+   "isotopos": [
+    {
+     "isotopo": "Am-241/Be",
+     "actividad": "777 GBq (21 Ci)"
+    },
+    {
+     "isotopo": "Cs-137",
+     "actividad": "185GBq (5 Ci)"
+    },
+    {
+     "isotopo": "H-3",
+     "actividad": "11,1 GBq (300 mCi) – 32,56 GBq (0,88 Ci)"
+    },
+    {
+     "isotopo": "Ra-226",
+     "actividad": "92,5 kBq (2,5 µCi)"
+    },
+    {
+     "isotopo": "Am-241",
+     "actividad": "1,85GBq-777GBq (21Ci)"
+    },
+    {
+     "isotopo": "Th-232",
+     "actividad": "74 kBq – 92,5 kBq"
+    },
+    {
+     "isotopo": "K-40",
+     "actividad": "74 kBq – 92,5 kBq"
+    },
+    {
+     "isotopo": "U-238",
+     "actividad": "74 kBq – 92,5 kBq"
+    }
+   ],
+   "referencia": "777 GBq (21 Ci)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Perfilaje de pozos",
+   "tecnica": "Con generadores de neutrones",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "14 MeV",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Técnicas analíticas",
+   "tecnica": "Difracción de Rayos X",
+   "categoria": "5",
+   "isotopos": [],
+   "referencia": "100 kV / 50 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Técnicas analíticas",
+   "tecnica": "Fluorescencia con fuentes selladas",
+   "categoria": "5",
+   "isotopos": [
+    {
+     "isotopo": "Fe-55",
+     "actividad": "1,85 GBq (50 mCi)"
+    },
+    {
+     "isotopo": "Cd-109",
+     "actividad": "1,48 GBq (40 mCi)"
+    },
+    {
+     "isotopo": "Am-241",
+     "actividad": "3,7 GBq (100 mCi)"
+    },
+    {
+     "isotopo": "Cm-244",
+     "actividad": ""
+    }
+   ],
+   "referencia": "3,7 GBq (100 mCi)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Técnicas analíticas",
+   "tecnica": "Fluorescencia por Rayos X",
+   "categoria": "5",
+   "isotopos": [],
+   "referencia": "150 kV / 20 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Técnicas analíticas",
+   "tecnica": "Rayos X de investigación y docencia",
+   "categoria": "5",
+   "isotopos": [],
+   "referencia": "150 kV / 50 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Técnicas analíticas",
+   "tecnica": "Espectrometría Mossbauer",
+   "categoria": "5",
+   "isotopos": [],
+   "referencia": "150 kV / 50 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Técnicas analíticas",
+   "tecnica": "Espectrometría de movilidad iónica",
+   "categoria": "5",
+   "isotopos": [],
+   "referencia": "150 kV / 10 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Técnicas analíticas",
+   "tecnica": "Cromatografía de gases",
+   "categoria": "5",
+   "isotopos": [
+    {
+     "isotopo": "Ni-63",
+     "actividad": "555 MBq (15 mCi)"
+    },
+    {
+     "isotopo": "H-3",
+     "actividad": "555MBq(15mCi)"
+    }
+   ],
+   "referencia": "555 MBq",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Producción de radioisótopos",
+   "tecnica": "Planta para producción de radioisótopos",
+   "categoria": "1",
+   "isotopos": [
+    {
+     "isotopo": "Mo-99/Tc-99m",
+     "actividad": "370 TBq (10.000 Ci)"
+    },
+    {
+     "isotopo": "I-131",
+     "actividad": "370 TBq (10.000 Ci)"
+    },
+    {
+     "isotopo": "Lu-177",
+     "actividad": "370 TBq (10.000 Ci)"
+    },
+    {
+     "isotopo": "F-18",
+     "actividad": "370 TBq (10.000 Ci)"
+    }
+   ],
+   "referencia": "370 TBq (10.000 Ci)",
+   "cursos": {
+    "generadores": true,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Producción de radioisótopos",
+   "tecnica": "Ciclotrón",
+   "categoria": "2",
+   "isotopos": [
+    {
+     "isotopo": "F-18",
+     "actividad": "296 GBq (8 Ci)"
+    }
+   ],
+   "referencia": "296 GBq (8 Ci)",
+   "cursos": {
+    "generadores": true,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Rayos X de Seguridad",
+   "tecnica": "Fluoroscopia (Control de carga y equipaje)",
+   "categoria": "4",
+   "isotopos": [],
+   "referencia": "160 kV / 1 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Rayos X de Seguridad",
+   "tecnica": "Fluoroscopia (Control de bultos postales)",
+   "categoria": "4",
+   "isotopos": [],
+   "referencia": "160 kV / 1 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Rayos X de Seguridad",
+   "tecnica": "Tomografía (Control de carga y equipaje)",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "160 kV / 1 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Rayos X de Seguridad",
+   "tecnica": "Acelerador Lineal (Control de Contenedores)",
+   "categoria": "1",
+   "isotopos": [],
+   "referencia": "9 MeV / 10 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Rayos X de Seguridad",
+   "tecnica": "Fluoroscopia (Inspección corporal - Bodyscanner)",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "160 kV / 1 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Gestión de desechos radiactivos",
+   "tecnica": "Gestión de desechos radiactivos",
+   "categoria": "1",
+   "isotopos": [
+    {
+     "isotopo": "Co-60",
+     "actividad": "Hasta 185 TBq (5.000 Ci) acumulado"
+    },
+    {
+     "isotopo": "Cs-137",
+     "actividad": "Hasta 185 TBq (5.000 Ci) acumulado"
+    },
+    {
+     "isotopo": "Ir-192",
+     "actividad": "Hasta 185 TBq (5.000 Ci) acumulado"
+    },
+    {
+     "isotopo": "Am-241/Be",
+     "actividad": "Hasta 185 TBq (5.000 Ci) acumulado"
+    },
+    {
+     "isotopo": "Ra-226",
+     "actividad": "Hasta 185 TBq (5.000 Ci) acumulado"
+    },
+    {
+     "isotopo": "Sr-90",
+     "actividad": "Hasta 185 TBq (5.000 Ci) acumulado"
+    }
+   ],
+   "referencia": "185 TBq (5.000 Ci)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Sí"
+  },
+  {
+   "practica": "Productos de consumo",
+   "tecnica": "Detectores de humo",
+   "categoria": "5",
+   "isotopos": [
+    {
+     "isotopo": "Am-241",
+     "actividad": "185kBq (0,005mCi)"
+    }
+   ],
+   "referencia": "185 kBq",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Productos de consumo",
+   "tecnica": "Pararrayos Radiactivos",
+   "categoria": "5",
+   "isotopos": [
+    {
+     "isotopo": "Am-241",
+     "actividad": "185 MBq (5 mCi)"
+    },
+    {
+     "isotopo": "Ra-226",
+     "actividad": "185 MBq (5 mCi)"
+    }
+   ],
+   "referencia": "185 MBq (5 mCi)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Monitoreo Radiológico NORM, TENORM",
+   "tecnica": "Monitoreo Radiológico NORM, TENORM",
+   "categoria": "3",
+   "isotopos": [
+    {
+     "isotopo": "Ra-226",
+     "actividad": "1–1.000 Bq/g (Actividad específica NORM)"
+    },
+    {
+     "isotopo": "Ra-228",
+     "actividad": "1–1.000 Bq/g (Actividad específica NORM)"
+    },
+    {
+     "isotopo": "Th-232",
+     "actividad": "1–1.000 Bq/g (Actividad específica NORM)"
+    },
+    {
+     "isotopo": "U-238",
+     "actividad": "1–1.000 Bq/g (Actividad específica NORM)"
+    },
+    {
+     "isotopo": "K-40",
+     "actividad": "1–1.000 Bq/g (Actividad específica NORM)"
+    },
+    {
+     "isotopo": "Pb-210",
+     "actividad": "1–1.000 Bq/g (Actividad específica NORM)"
+    },
+    {
+     "isotopo": "Po-210",
+     "actividad": "1–1.000 Bq/g (Actividad específica NORM)"
+    }
+   ],
+   "referencia": "1.000 Bq/g",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Dosimetría personal",
+   "tecnica": "Dosimetría personal",
+   "categoria": "3",
+   "isotopos": [
+    {
+     "isotopo": "Sr-90/Y-90",
+     "actividad": "18,5–185 MBq (0,5–5 mCi)"
+    },
+    {
+     "isotopo": "Cs-137",
+     "actividad": "37 MBq – 3,7 GBq (1–100 mCi)"
+    }
+   ],
+   "referencia": "3,7 GBq (100 mCi)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Metrología y calibración",
+   "tecnica": "Con equipos generadores Rayos X",
+   "categoria": "3",
+   "isotopos": [],
+   "referencia": "150 kV / 50 mA",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "No"
+  },
+  {
+   "practica": "Metrología y calibración",
+   "tecnica": "Con fuentes radiactivas",
+   "categoria": "Todas las categorías",
+   "isotopos": [
+    {
+     "isotopo": "Cs-137",
+     "actividad": "37 GBq – 37 TBq (1–1.000 Ci)"
+    },
+    {
+     "isotopo": "Co-60",
+     "actividad": "37 GBq – 37 TBq (1–1.000 Ci)"
+    },
+    {
+     "isotopo": "Am-241/Be",
+     "actividad": "37–185 GBq (1–5 Ci)"
+    },
+    {
+     "isotopo": "Sr-90",
+     "actividad": ""
+    }
+   ],
+   "referencia": "37 TBq (1.000 Ci)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Categorías 1 y 2"
+  },
+  {
+   "practica": "Instalación y mantenimiento",
+   "tecnica": "Para fuentes radiactivas",
+   "categoria": "Todas las categorías",
+   "isotopos": [
+    {
+     "isotopo": "Co-60",
+     "actividad": "1850 TBq (50000 Ci)"
+    },
+    {
+     "isotopo": "Ir-192",
+     "actividad": "555 GBq (15 Ci)"
+    },
+    {
+     "isotopo": "Sr-90",
+     "actividad": "37 MBq (1 mCi)"
+    }
+   ],
+   "referencia": "1850 TBq (50000 Ci)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Categorías 1 y 2"
+  },
+  {
+   "practica": "Instalación y mantenimiento",
+   "tecnica": "Para equipos generadores Rayos X",
+   "categoria": "Todas las categorías",
+   "isotopos": [],
+   "referencia": "150 kV / 1000",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Categorías 1 y 2"
+  },
+  {
+   "practica": "Control de Calidad",
+   "tecnica": "Para equipos generadores Rayos X",
+   "categoria": "Todas las categorías",
+   "isotopos": [],
+   "referencia": "150 kV / 1000",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "Sí",
+   "medico": "Sí",
+   "psicologico": "Categorías 1 y 2"
+  },
+  {
+   "practica": "Importación y comercialización",
+   "tecnica": "Para fuentes",
+   "categoria": "Todas las categorías",
+   "isotopos": [
+    {
+     "isotopo": "Co-60",
+     "actividad": "Hasta 1850 TBq (50.000 Ci)"
+    },
+    {
+     "isotopo": "Ir-192",
+     "actividad": "Hasta 1850 TBq (50.000 Ci) [Co-60] / 37 TBq (1.000 Ci) [Abiertas]"
+    },
+    {
+     "isotopo": "Cs-137",
+     "actividad": "Hasta 1850 TBq (50.000 Ci) [Co-60] / 37 TBq (1.000 Ci) [Abiertas]"
+    },
+    {
+     "isotopo": "Am-241/Be",
+     "actividad": "Hasta 1850 TBq (50.000 Ci) [Co-60] / 37 TBq (1.000 Ci) [Abiertas]"
+    },
+    {
+     "isotopo": "I-131",
+     "actividad": "Hasta 1850 TBq (50.000 Ci) [Co-60] / 37 TBq (1.000 Ci) [Abiertas]"
+    },
+    {
+     "isotopo": "Mo/Tc-99m",
+     "actividad": "Hasta 1850 TBq (50.000 Ci) [Co-60] / 37 TBq (1.000 Ci) [Abiertas]"
+    },
+    {
+     "isotopo": "F-18",
+     "actividad": "Hasta 1850 TBq (50.000 Ci) [Co-60] / 37 TBq (1.000 Ci) [Abiertas]"
+    }
+   ],
+   "referencia": "1850 TBq (50.000 Ci)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "Categorías 1 y 2"
+  },
+  {
+   "practica": "Importación y comercialización",
+   "tecnica": "Para equipos generadores Rayos X",
+   "categoria": "Todas las categorías",
+   "isotopos": [],
+   "referencia": "150 kV / 1000",
+   "cursos": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen2da": {
+    "generadores": true,
+    "fuentes": false
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "Categorías 1 y 2"
+  },
+  {
+   "practica": "Transporte",
+   "tecnica": "Transporte de fuentes radiactivas",
+   "categoria": "Todas las categorías",
+   "isotopos": [
+    {
+     "isotopo": "Cs-137",
+     "actividad": "hasta 74 GBq (2 Ci)"
+    },
+    {
+     "isotopo": "Gd-153",
+     "actividad": "hasta 74 GBq (2 Ci)"
+    },
+    {
+     "isotopo": "Co-57",
+     "actividad": "hasta 74 GBq (2 Ci)"
+    },
+    {
+     "isotopo": "Co-60",
+     "actividad": "hasta 74 GBq (2 Ci)"
+    },
+    {
+     "isotopo": "Sr-90",
+     "actividad": "hasta 74 GBq (2 Ci)"
+    },
+    {
+     "isotopo": "Am-241",
+     "actividad": "hasta 74 GBq (2 Ci)"
+    },
+    {
+     "isotopo": "Ba-133",
+     "actividad": "hasta 74 GBq (2 Ci)"
+    },
+    {
+     "isotopo": "Cd-109",
+     "actividad": "hasta 74 GBq (2 Ci)"
+    },
+    {
+     "isotopo": "Ge-68",
+     "actividad": "hasta 74 GBq (2 Ci)"
+    },
+    {
+     "isotopo": "H-3",
+     "actividad": "hasta 37 TBq (1000 Ci)"
+    },
+    {
+     "isotopo": "F-18",
+     "actividad": "2,96 TBq (80 Ci)"
+    },
+    {
+     "isotopo": "Lu-177",
+     "actividad": "hasta 37 TBq (1000 Ci) [H-3] / 2,96 TBq (80 Ci) [F-18]"
+    },
+    {
+     "isotopo": "Mo/Tc-99m",
+     "actividad": "hasta 37 TBq (1000 Ci) [H-3] / 2,96 TBq (80 Ci) [F-18]"
+    },
+    {
+     "isotopo": "I-131",
+     "actividad": "hasta 37 TBq (1000 Ci) [H-3] / 2,96 TBq (80 Ci) [F-18]"
+    },
+    {
+     "isotopo": "W-188/Re-188",
+     "actividad": "hasta 37 TBq (1000 Ci) [H-3] / 2,96 TBq (80 Ci) [F-18]"
+    },
+    {
+     "isotopo": "Y-90",
+     "actividad": "hasta 37 TBq (1000 Ci) [H-3] / 2,96 TBq (80 Ci) [F-18]"
+    },
+    {
+     "isotopo": "Re-186",
+     "actividad": "hasta 37 TBq (1000 Ci) [H-3] / 2,96 TBq (80 Ci) [F-18]"
+    },
+    {
+     "isotopo": "Sm-153",
+     "actividad": "hasta 37 TBq (1000 Ci) [H-3] / 2,96 TBq (80 Ci) [F-18]"
+    },
+    {
+     "isotopo": "I-125",
+     "actividad": "hasta 37 TBq (1000 Ci) [H-3] / 2,96 TBq (80 Ci) [F-18]"
+    },
+    {
+     "isotopo": "I-123",
+     "actividad": "hasta 37 TBq (1000 Ci) [H-3] / 2,96 TBq (80 Ci) [F-18]"
+    }
+   ],
+   "referencia": "37 TBq (1000 Ci)",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "Categorías 1 y 2"
+  },
+  {
+   "practica": "Monitoreo Radiológico",
+   "tecnica": "Monitoreo Radiológico",
+   "categoria": "Todas las categorías",
+   "isotopos": [],
+   "referencia": "",
+   "cursos": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen2da": {
+    "generadores": false,
+    "fuentes": true
+   },
+   "examen_especifico": "No",
+   "medico": "Sí",
+   "psicologico": "Categorías 1 y 2"
+  }
+ ],
+ "encabezadoBD": {
+  "nombre": "base de datos",
+  "columnas": 37,
+  "celdas": [
+   {
+    "r": 1,
+    "c": 16,
+    "v": null,
+    "s": {
+     "font": {
+      "size": 11,
+      "color": {
+       "theme": 1
+      },
+      "name": "Calibri",
+      "scheme": "minor"
+     },
+     "border": {},
+     "fill": {
+      "type": "pattern",
+      "pattern": "none"
+     }
+    }
+   },
+   {
+    "r": 1,
+    "c": 20,
+    "v": null,
+    "s": {
+     "font": {
+      "size": 11,
+      "color": {
+       "theme": 1
+      },
+      "name": "Calibri",
+      "scheme": "minor"
+     },
+     "border": {},
+     "fill": {
+      "type": "pattern",
+      "pattern": "none"
+     }
+    }
+   },
+   {
+    "r": 1,
+    "c": 24,
+    "v": null,
+    "s": {
+     "font": {
+      "size": 11,
+      "color": {
+       "theme": 1
+      },
+      "name": "Calibri",
+      "scheme": "minor"
+     },
+     "border": {},
+     "fill": {
+      "type": "pattern",
+      "pattern": "none"
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 1,
+    "v": "NUMERO",
+    "s": {
+     "numFmt": "@",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 2,
+    "v": "TIPO DE LICENCIA",
+    "s": {
+     "numFmt": "0000000000",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 3,
+    "v": "CEDULA/LICENCIA",
+    "s": {
+     "numFmt": "@",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 4,
+    "v": "RENOVACION NRO.",
+    "s": {
+     "numFmt": "@",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 5,
+    "v": "NOMBRE",
+    "s": {
+     "numFmt": "0000000000",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 6,
+    "v": "PROFESIÓN",
+    "s": {
+     "numFmt": "0000000000",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 7,
+    "v": "ESPECIALIDAD",
+    "s": {
+     "numFmt": "0000000000",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 8,
+    "v": "EMISIÓN",
+    "s": {
+     "numFmt": "0000000000",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 9,
+    "v": "MODIFICACIÓN ",
+    "s": {
+     "numFmt": "0000000000",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 10,
+    "v": "ACTUALIZACIÓN",
+    "s": {
+     "numFmt": "0000000000",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 11,
+    "v": "AMPLIACIÓN",
+    "s": {
+     "numFmt": "0000000000",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 12,
+    "v": "EXPIRACIÓN",
+    "s": {
+     "numFmt": "dd/mm/yyyy;@",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 13,
+    "v": "ESTADO",
+    "s": {
+     "numFmt": "dd/mm/yyyy;@",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 14,
+    "v": "INSTITUCIONES DE TRABAJO",
+    "s": {
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 15,
+    "v": "GENERADORES DE RADIACION IONIZANTE",
+    "s": {
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "argb": "FFFFFF00"
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 19,
+    "v": "FUENTES SELLADAS",
+    "s": {
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "argb": "FFFFFF00"
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 23,
+    "v": "FUENTES ABIERTAS",
+    "s": {
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "argb": "FFFFFF00"
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 27,
+    "v": "GENERO (M / F)",
+    "s": {
+     "numFmt": "0000000000",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 28,
+    "v": "FECHA DE NACIMIENTO",
+    "s": {
+     "numFmt": "0000000000",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 29,
+    "v": "DIRECCIÓN",
+    "s": {
+     "numFmt": "0000000000",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 30,
+    "v": "CIUDAD",
+    "s": {
+     "numFmt": "0000000000",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 31,
+    "v": "CANTÓN",
+    "s": {
+     "numFmt": "0000000000",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 32,
+    "v": "PROVINCIA",
+    "s": {
+     "numFmt": "0000000000",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 33,
+    "v": "TELÉFONO",
+    "s": {
+     "numFmt": "@",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 34,
+    "v": "CORREO ELECTRÓNICO",
+    "s": {
+     "numFmt": "0000000000",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 35,
+    "v": "OBSERVACIÓN",
+    "s": {
+     "numFmt": "0000000000",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 36,
+    "v": "FECHA CIERRE TRAMITE",
+    "s": {
+     "numFmt": "mm-dd-yy",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 2,
+    "c": 37,
+    "v": "RESPONSABLE CIERRE",
+    "s": {
+     "numFmt": "0000000000",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "theme": 4,
+       "tint": 0.3999755851924192
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 3,
+    "c": 15,
+    "v": "PRÁCTICA ",
+    "s": {
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "argb": "FFFFFF00"
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 3,
+    "c": 16,
+    "v": "TECNICA",
+    "s": {
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "argb": "FFFFFF00"
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 3,
+    "c": 17,
+    "v": "ENERGÍA MÁXIMA",
+    "s": {
+     "numFmt": "@",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "argb": "FFFF0000"
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 3,
+    "c": 18,
+    "v": "MA MÁXIMO",
+    "s": {
+     "numFmt": "@",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "argb": "FFFF0000"
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 3,
+    "c": 19,
+    "v": "PRÁCTICA ",
+    "s": {
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "argb": "FFFFFF00"
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 3,
+    "c": 20,
+    "v": "TECNICA",
+    "s": {
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "argb": "FFFFFF00"
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 3,
+    "c": 21,
+    "v": "RADIOISOTOPO",
+    "s": {
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "argb": "FFFFFF00"
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 3,
+    "c": 22,
+    "v": "ACTIVIDAD MÁXIMA",
+    "s": {
+     "numFmt": "0000000000",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "argb": "FFFF0000"
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 3,
+    "c": 23,
+    "v": "PRÁCTICA",
+    "s": {
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "argb": "FFFFFF00"
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 3,
+    "c": 24,
+    "v": " TECNICA",
+    "s": {
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "argb": "FFFFFF00"
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 3,
+    "c": 25,
+    "v": "RADIOISÓTOPO",
+    "s": {
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "argb": "FFFFFF00"
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   },
+   {
+    "r": 3,
+    "c": 26,
+    "v": "ACTIVIDAD MÁXIMA",
+    "s": {
+     "numFmt": "0000000000",
+     "font": {
+      "bold": true,
+      "size": 8,
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+     },
+     "border": {
+      "left": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "right": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "top": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      },
+      "bottom": {
+       "style": "thin",
+       "color": {
+        "indexed": 64
+       }
+      }
+     },
+     "fill": {
+      "type": "pattern",
+      "pattern": "solid",
+      "fgColor": {
+       "argb": "FFFF0000"
+      },
+      "bgColor": {
+       "indexed": 64
+      }
+     },
+     "alignment": {
+      "horizontal": "center",
+      "vertical": "middle",
+      "wrapText": true
+     }
+    }
+   }
+  ],
+  "combinadas": [
+   "AH2:AH3",
+   "AI2:AI3",
+   "AJ2:AJ3",
+   "AK2:AK3",
+   "AB2:AB3",
+   "AC2:AC3",
+   "AD2:AD3",
+   "AE2:AE3",
+   "AF2:AF3",
+   "AG2:AG3",
+   "M2:M3",
+   "N2:N3",
+   "O2:R2",
+   "S2:V2",
+   "W2:Z2",
+   "AA2:AA3",
+   "G2:G3",
+   "H2:H3",
+   "I2:I3",
+   "J2:J3",
+   "K2:K3",
+   "L2:L3",
+   "A2:A3",
+   "B2:B3",
+   "C2:C3",
+   "D2:D3",
+   "E2:E3",
+   "F2:F3"
+  ],
+  "anchos": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   11.42578125,
+   null,
+   null,
+   null,
+   11.42578125,
+   null,
+   null,
+   null,
+   11.42578125,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "alturas": [
+   null,
+   19.5,
+   18.95
+  ]
+ }
+}

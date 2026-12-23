@@ -126,3 +126,32 @@ export function avisosRenovacion(datos = {}, lic = null, { docsListo = true } = 
   }
   return res;
 }
+
+/**
+ * Prácticas y técnicas asignadas que NO figuran en la última licencia emitida: en la renovación el usuario puede
+ * agregarlas sin una ampliación previa (decisión 2026-12-23); se avisan para que el técnico lo tenga presente.
+ * asignadas: [{practica, tecnica}]; texto: el de la última licencia; llevaTecnica(practica): ¿la licencia imprime la técnica?
+ * Devuelve [{practica, tecnica, que: 'practica'|'tecnica'}]. Sin texto legible de la licencia, [].
+ */
+export function practicasAmpliadas(asignadas, texto, llevaTecnica = () => true) {
+  const t = ` ${norm(String(texto || '')).replace(/[^a-z0-9ñ]+/g, ' ')} `;
+  if (t.trim().length < 300) return [];
+  const palabras = x => norm(String(x || '')).replace(/\([^)]*\)/g, ' ').split(/[^a-z0-9ñ]+/).filter(w => w.length >= 4);
+  const esta = x => {
+    const ws = palabras(x);
+    if (!ws.length) return true;
+    if (t.includes(` ${ws.join(' ')} `)) return true;
+    return ws.filter(w => t.includes(` ${w}`)).length / ws.length >= 0.75;
+  };
+  const res = [], vistas = new Set();
+  for (const a of asignadas || []) {
+    if (!a.practica) continue;
+    if (!esta(a.practica)) {
+      if (!vistas.has(a.practica)) res.push({ practica: a.practica, tecnica: '', que: 'practica' });
+      vistas.add(a.practica);
+    } else if (a.tecnica && llevaTecnica(a.practica) && norm(a.tecnica) !== norm(a.practica) && !esta(a.tecnica)) {
+      res.push({ practica: a.practica, tecnica: a.tecnica, que: 'tecnica' });
+    }
+  }
+  return res;
+}

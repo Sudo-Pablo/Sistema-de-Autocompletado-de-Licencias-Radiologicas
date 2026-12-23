@@ -332,7 +332,9 @@ export function advertencias(d) {
     // la provincia de las otras instituciones no se pide en la solicitud, el formulario ni la licencia (2026-12-15)
     if (!o.tipo) av.push(`Otra institución '${nom}': falta 'tipo'`);
   });
-  for (const e of d.equipos || []) if (!/\d/.test(e.energia || '')) av.push('Equipo sin energía/potencial numérico');
+  // un equipo declarado como «NA», «NINGUNO»… no es un equipo: no se pide su energía
+  const relleno = t => !t || /^(n\.?\s?[ad]\.?|n\/[ad]|no aplica|no|ningun[oa]?|nada|nn|0+|x+|-+)$/i.test(norm(String(t)).trim());
+  for (const e of d.equipos || []) if (!(relleno(e.practica) && relleno(e.tecnica)) && !/\d/.test(e.energia || '')) av.push('Equipo sin energía/potencial numérico');
   if (!d.foto_archivo) av.push('El PDF no indica el nombre del archivo de fotografía');
   return av;
 }

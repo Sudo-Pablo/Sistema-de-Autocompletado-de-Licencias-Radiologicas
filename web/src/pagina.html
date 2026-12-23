@@ -60,13 +60,44 @@
 
   <section class="paso" id="paso2">
     <h2><span class="num">2</span> Expediente</h2>
-    <div class="zona" id="zona" tabindex="0">
-      <p class="zona-titulo">Arrastre aquí la carpeta del expediente,<br>o el PDF de la solicitud junto con la fotografía</p>
-      <div class="zona-botones">
-        <label class="boton secundario">Elegir archivos…<input type="file" id="elegirArchivos" multiple accept=".pdf,.jpg,.jpeg,.png,.zip,.rar,application/pdf,image/jpeg,image/png,application/zip,application/vnd.rar,application/x-rar-compressed" hidden></label>
-        <label class="boton secundario">Elegir carpeta…<input type="file" id="elegirCarpeta" webkitdirectory multiple hidden></label>
+    <div class="zona" id="zona" tabindex="0" aria-describedby="ayudaZona">
+      <div class="zona-ilustracion" aria-hidden="true">
+        <svg viewBox="0 0 120 90" class="carpeta-svg">
+          <path class="carpeta-fondo" d="M10 22a6 6 0 0 1 6-6h28l8 8h52a6 6 0 0 1 6 6v46a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z"/>
+          <g class="doc d1"><rect x="30" y="10" width="26" height="34" rx="3"/><path d="M35 19h16M35 25h16M35 31h10"/></g>
+          <g class="doc d2"><rect x="50" y="6" width="26" height="34" rx="3"/><path d="M55 15h16M55 21h16M55 27h12"/></g>
+          <g class="doc d3"><rect x="70" y="12" width="26" height="34" rx="3"/><circle cx="83" cy="25" r="5"/><path d="M75 38l6-6 5 4 6-6"/></g>
+          <path class="carpeta-tapa" d="M8 38a6 6 0 0 1 6-6h92a6 6 0 0 1 6 6l-4 38a6 6 0 0 1-6 6H18a6 6 0 0 1-6-6z"/>
+          <path class="carpeta-flecha" d="M60 70V48m-9 9 9-9 9 9"/>
+        </svg>
       </div>
-      <p class="ayuda" id="ayudaZona">PDF de solicitud de GOB.EC + foto (.jpg, .png o dentro de un .zip o .rar)</p>
+      <p class="zona-titulo"><span class="solo-reposo">Arrastre aquí la <b>carpeta completa del expediente</b></span><span class="solo-encima">Suelte para cargar el expediente</span><span class="solo-listo">¿Otro expediente? Arrástrelo aquí o elija:</span></p>
+      <p class="zona-sub">o elija cómo cargarlo:</p>
+      <div class="zona-opciones">
+        <label class="opcion-carga recomendada" title="La carpeta con todos los documentos del expediente (también sus subcarpetas)">
+          <span class="oc-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
+          <span class="oc-texto"><b>Carpeta completa</b><small>Todos los documentos del expediente de una vez, también los de sus subcarpetas</small></span>
+          <span class="oc-insignia">Recomendado</span>
+          <input type="file" id="elegirCarpeta" webkitdirectory multiple hidden>
+        </label>
+        <label class="opcion-carga" title="Uno o varios archivos a la vez (Ctrl o Mayús para elegir varios)">
+          <span class="oc-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5"/></svg></span>
+          <span class="oc-texto"><b>Archivos sueltos</b><small>Uno o varios a la vez (Ctrl o Mayús para elegir varios). También .zip o .rar</small></span>
+          <input type="file" id="elegirArchivos" multiple accept=".pdf,.jpg,.jpeg,.png,.zip,.rar" hidden>
+        </label>
+      </div>
+      <ul class="formatos-chips" aria-label="Formatos que se pueden cargar">
+        <li class="chip-pdf"><span class="chip-ext">PDF</span> Solicitud de GOB.EC, certificados, exámenes y demás documentos (también escaneados)</li>
+        <li class="chip-img"><span class="chip-ext">FOTO</span> <span id="formatosImagen">JPG / JPEG, PNG</span></li>
+        <li class="chip-zip"><span class="chip-ext">ZIP · RAR</span> Comprimidos con cualquiera de los anteriores</li>
+      </ul>
+      <p class="ayuda" id="ayudaZona"></p>
+      <p class="ayuda zona-no">No se leen (se avisa cuáles): <span id="noAdmitidos">Word, Excel, fotos HEIC de iPhone, TIFF, .7z</span>.</p>
+      <div class="zona-progreso oculto" id="zonaProgreso" aria-live="polite">
+        <div class="zp-cabecera"><span class="zp-icono" aria-hidden="true"></span><b id="zpTitulo">Recibiendo el expediente…</b><span class="zp-cuenta" id="zpCuenta"></span></div>
+        <div class="zp-barra" aria-hidden="true"><span id="zpBarra"></span></div>
+        <ul class="zp-archivos" id="zpArchivos"></ul>
+      </div>
     </div>
     <p class="estado" id="estado" role="status" aria-live="polite"></p>
   </section>
@@ -78,7 +109,7 @@
       <figure class="foto">
         <div class="foto-marco" id="fotoMarco"><span>Sin fotografía</span></div>
         <figcaption>
-          <label class="enlace">Cambiar foto…<input type="file" id="cambiarFoto" accept=".jpg,.jpeg,.png,.zip,image/jpeg,image/png" hidden></label>
+          <label class="enlace">Cambiar foto…<input type="file" id="cambiarFoto" accept=".jpg,.jpeg,.png,.zip" hidden></label>
           <button type="button" class="enlace oculto" id="quitarFoto">Quitar</button>
         </figcaption>
       </figure>
@@ -106,6 +137,7 @@
       <h3>Documentos del expediente</h3>
       <p class="ayuda-campo" id="fechaTramite"></p>
       <p class="estado" id="estadoDocs" role="status" aria-live="polite"></p>
+      <div class="docs-ilegibles oculto" id="docsIlegibles" role="alert"></div>
       <div id="listaControl"></div>
       <details class="otros" id="detalleDocs" open>
         <summary>Documentos encontrados (<span id="numDocs">0</span>)</summary>
@@ -123,6 +155,7 @@
     <div class="nota-revisores">
       <b>Quedan para los revisores:</b> <span id="notaRevisores">fechas de emisión, actualización y expiración, especialidad y firmas. La herramienta no los llena.</span>
     </div>
+    <div class="nota-ampliacion oculto" id="ampliacion" role="note"></div>
     <details class="vista" id="vista" open>
       <summary>Ver las celdas que se van a llenar (<span id="numCeldas">0</span>)</summary>
       <table><thead><tr><th>Columna</th><th>Encabezado</th><th>Valor</th></tr></thead><tbody id="tablaVista"></tbody></table>
@@ -133,6 +166,23 @@
       <span class="nombre-salida" id="nombreSalida"></span>
     </div>
     <p class="estado" id="estadoGenerar" role="status" aria-live="polite"></p>
+    <div class="base-datos" id="baseDatos">
+      <div class="bd-cabecera">
+        <span class="bd-icono" aria-hidden="true">▦</span>
+        <div>
+          <h3>Mi base de datos del día</h3>
+          <p class="ayuda" id="bdEstado">Suba su Excel de la base de datos al empezar el día: cada licencia que genere se agregará sola (una vez por cédula + tipo + N° de renovación). Al terminar el día, descárguelo actualizado.</p>
+        </div>
+      </div>
+      <ul class="bd-hoy oculto" id="bdHoy"></ul>
+      <div class="zona-botones">
+        <label class="boton secundario" id="bdSubirEt">Subir mi Excel…<input type="file" id="bdSubir" accept=".xlsx" hidden></label>
+        <button type="button" class="boton secundario" id="bdNueva">Empezar una base nueva</button>
+        <button type="button" class="boton principal oculto" id="bdDescargar">Descargar mi base de datos</button>
+        <button type="button" class="boton secundario oculto" id="bdTerminar">Terminar el día (descargar y quitar del navegador)</button>
+      </div>
+      <p class="estado" id="estadoBD" role="status" aria-live="polite"></p>
+    </div>
   </section>
 </main>
 

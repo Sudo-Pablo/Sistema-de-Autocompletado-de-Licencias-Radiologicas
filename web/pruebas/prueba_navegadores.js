@@ -57,7 +57,7 @@ for (const [nombre, tipo, opciones] of navegadores) {
         // el primer expediente se carga como carpeta (si el navegador lo permite), el resto como archivos sueltos
         if (i === 0 && nombre !== 'firefox') await pagina.locator('#elegirCarpeta').setInputFiles(dir);
         else await pagina.locator('#elegirArchivos').setInputFiles(archivos);
-        await pagina.locator('#estado.ok').waitFor({ timeout: 60000 });
+        await pagina.locator('#estado.ok, #estado.aviso').waitFor({ timeout: 60000 });
         await pagina.waitForFunction(() => document.getElementById('numCeldas').textContent !== '0', null, { timeout: 30000 }).catch(() => {});
         const cedula = await pagina.locator('input[data-campo=cedula]').first().inputValue();
         const foto = await pagina.locator('#fotoMarco img').count();

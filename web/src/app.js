@@ -4,18 +4,20 @@ import * as pdfjsWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import ExcelJS from 'exceljs/dist/exceljs.min.js';
 import JSZip from 'jszip';
 import { abrirComprimido, EXT_COMPRIMIDO } from './comprimidos.js';
-import { plantillas as PLANTILLAS_B64, mapeo as MAPEO, catalogo as CATALOGO } from 'recursos:datos';
+import { plantillas as PLANTILLAS_B64, mapeo as MAPEO, catalogo as CATALOGO, encabezadoBD as ENCABEZADO_BD } from 'recursos:datos';
+import { registroDeLicencia } from './baseDatos.js';
+import * as BD from './registroBD.js';
 import { extraer, extraerDeOcr, advertencias, norm, sinTildes, esCuartoNivel, textoPdf } from './extractor.js';
 import { sugerirTipo, NOMBRES_TIPO } from './tipoLicencia.js';
 import { llenar, planificar, variables, tipoDesdePdf, buscarPlantilla, nombreArchivo, planFirmantes, planCodigo } from './llenador.js';
-import { TRAMITES, tramiteDeSolicitud, leerLicenciaAnterior, avisosRenovacion, normalizarCodigo, codigoValido } from './renovacion.js';
+import { TRAMITES, tramiteDeSolicitud, leerLicenciaAnterior, avisosRenovacion, normalizarCodigo, codigoValido, practicasAmpliadas } from './renovacion.js';
 import { sugerirPracticas, agrupar, valoresPorDefecto, requisitos, tecnicasDe, filaCatalogo, destinoPorDefecto,
-  practicasDeFila, tecnicasDeFila, destinosDe, FILAS, DESTINOS, REQUISITOS, CAMPOS_FILA, esVacio, llevaTecnica, sugerirPorFormacion } from './practicas.js';
+  practicasDeFila, tecnicasDeFila, destinosDe, FILAS, DESTINOS, REQUISITOS, CAMPOS_FILA, esVacio, llevaTecnica, sugerirPorFormacion, requiereBulto, bultoDeSolicitud, TIPO_MANTENIMIENTO } from './practicas.js';
 import { cabeEnCelda } from './capacidad.js';
 import { leerImagen } from './ocr.js';
 import { dibujarVistaPrevia } from './vistaPrevia.js';
 import { textoDePagina, caracteresUtiles, titulosDeTabla } from './textoPdf.js';
-import { TIPOS_DOC, VIGENCIA_MESES, analizarDocumento, listaDeControl, avisosDocumentos, vigencia, aDate, ddmmaaaa, titulosDatoSeguro,
+import { TIPOS_DOC, VIGENCIA_MESES, EXAMEN_EN_LUGAR_DE, analizarDocumento, listaDeControl, avisosDocumentos, vigencia, aDate, ddmmaaaa, titulosDatoSeguro,
   empleadorDeLaboral, institucionDeclarada, tituloTercerNivel } from './documentos.js';
 import { REGLAS, PROVINCIAS, NOMBRES_PROVINCIAS, provinciaOficial, ciudadOficial, provinciaDeCiudad, fechaDdMmAaaa, generoOficial, tituloSegunGenero } from './campos.js';
 
@@ -26,7 +28,7 @@ globalThis.pdfjsWorker = pdfjsWorker;
 const libs = { ExcelJS, JSZip };
 const $ = id => document.getElementById(id);
 const NOMBRES_PLANTILLAS = Object.keys(PLANTILLAS_B64);
-const EXT_IMAGEN = /\.(jpe?g|png)$/i;
+import { EXT_IMAGEN, ACEPTA, FORMATOS_IMAGEN, LISTA_NO_ADMITIDOS, esLegible, avisoFormato } from './formatos.js';
 const FOTO_LADO_MAX = 900; // px: de sobra para imprimir la foto de la licencia y el Excel queda liviano
 
 const ETIQUETAS = {
@@ -115,19 +117,37 @@ const rutaDe = f => f.ruta || (f.webkitRelativePath ? f.webkitRelativePath.split
 
 /** Separa PDF e imágenes; las imágenes y los PDF dentro de un .zip o .rar (también anidados) también cuentan. */
 async function clasificar(archivos) {
-  const pdfs = [], imagenes = [], salida = { archivos: [], avisos: [] };
-  const esUtil = n => /\.pdf$/i.test(n) || EXT_IMAGEN.test(n);
+  const pdfs = [], imagenes = [], salida = { archivos: [], avisos: [] }, fallidos = [];
+  const esUtil = esLegible;
   for (const f of archivos) {
     if (f.name.startsWith('.') || f.name.startsWith('~$')) continue;
     if (esUtil(f.name)) salida.archivos.push(f);
-    else if (EXT_COMPRIMIDO.test(f.name)) await abrirComprimido(f, await leerBytes(f), salida, { esUtil, conRuta, ruta: rutaDe(f) });
+    else if (EXT_COMPRIMIDO.test(f.name)) {
+      // un comprimido que no se puede abrir (ruta demasiado larga, archivo dañado) no detiene el expediente: se avisa
+      let bytes;
+      try { bytes = await leerBytes(f); } catch (e) {
+        const motivo = motivoNoAbre(e);
+        fallidos.push({ nombre: rutaDe(f), motivo });
+        salida.avisos.push(`«${rutaDe(f)}» no se pudo abrir: ${motivo}.`);
+        continue;
+      }
+      await abrirComprimido(f, bytes, salida, { esUtil, conRuta, ruta: rutaDe(f) });
+    }
     else {
-      // Excel, Word, etc.: no se leen
-      if (/\.(7z|tar|gz|tgz|bz2|xz)$/i.test(f.name)) salida.avisos.push(`«${rutaDe(f)}»: este tipo de comprimido no se puede abrir aquí (solo .zip y .rar). Descomprímalo y cargue los archivos.`);
+      // Word, Excel, HEIC, .7z…: no se leen; se avisa cuáles (el resto del expediente se lee igual)
+      const aviso = avisoFormato(f.name, rutaDe(f));
+      if (aviso) salida.avisos.push(aviso);
     }
   }
   for (const f of salida.archivos) (/\.pdf$/i.test(f.name) ? pdfs : imagenes).push(f);
-  return { pdfs, imagenes, avisos: salida.avisos };
+  return { pdfs, imagenes, avisos: salida.avisos, fallidos };
+}
+
+/** Motivo breve por el que el navegador no pudo abrir un archivo. */
+function motivoNoAbre(e) {
+  return e?.name === 'NotFoundError' || e?.name === 'NotReadableError'
+    ? 'la ruta de la carpeta es demasiado larga para Windows (más de 260 caracteres) o el archivo ya no está; mueva el expediente a una carpeta más corta, p. ej. C:\\Expedientes'
+    : `presenta un error al abrirlo (${e?.message || e})`;
 }
 
 /** Elige la foto: la que se llama como indica el PDF; si hay una sola, esa. */
@@ -158,9 +178,13 @@ async function prepararFoto(archivo) {
     const blob = await new Promise((ok, mal) => lienzo.toBlob(b => (b ? ok(b) : mal(new Error('No se pudo convertir la foto'))), 'image/jpeg', 0.9));
     return { datos: await leerBytes(blob), extension: 'jpeg', ancho, alto, url: URL.createObjectURL(blob), nombre: archivo.name };
   } finally {
-    URL.revokeObjectURL(url);
+    liberarUrl(url);
   }
 }
+
+/** Libera una URL «blob» más tarde: Safari la sigue usando un momento después de decodificar la imagen
+ * (si se libera ya, anota «Failed to load resource» en la consola). */
+function liberarUrl(url) { setTimeout(() => URL.revokeObjectURL(url), 10_000); }
 
 async function ponerFoto(archivo) {
   // la foto anterior se libera después: la vista previa todavía la muestra hasta redibujarse (si se libera ya,
@@ -183,14 +207,51 @@ async function ponerFoto(archivo) {
 }
 
 // ----------------------------------------------------------------------------- carga del expediente
+// ----------------------------------------------------------------------------- recepción visual de los archivos (paso 2)
+const MAX_CHIPS = 60;
+const tipoChip = n => (/\.pdf$/i.test(n) ? 'pdf' : EXT_IMAGEN.test(n) ? 'img' : EXT_COMPRIMIDO.test(n) ? 'zip' : avisoFormato(n) ? 'no' : '');
+/** Muestra los archivos recibidos, uno a uno, con su tipo (los no admitidos tachados). */
+function mostrarRecepcion(archivos) {
+  const zona = $('zona');
+  zona.classList.remove('listo', 'con-error');
+  zona.classList.add('cargando');
+  $('zonaProgreso').classList.remove('oculto');
+  const lista = archivos.filter(f => tipoChip(f.name));
+  const carpeta = archivos.find(f => f.webkitRelativePath)?.webkitRelativePath.split('/')[0];
+  $('zpTitulo').textContent = carpeta ? `Recibiendo la carpeta «${carpeta}»…` : `Recibiendo ${lista.length === 1 ? 'el archivo' : 'los archivos'}…`;
+  $('zpCuenta').textContent = `${lista.length} archivo(s)`;
+  const items = lista.slice(0, MAX_CHIPS).map((f, i) => {
+    const t = tipoChip(f.name);
+    const li = el('li', { class: `t-${t}`, style: `--i:${i}`, title: t === 'no' ? avisoFormato(f.name, rutaDe(f)) : rutaDe(f) },
+      el('span', { class: 'ext' }, (f.name.split('.').pop() || '?').toUpperCase().slice(0, 4)), el('span', {}, f.name));
+    li.dataset.archivo = f.name;
+    return li;
+  });
+  if (lista.length > MAX_CHIPS) items.push(el('li', { class: 'mas' }, `+${lista.length - MAX_CHIPS} más`));
+  $('zpArchivos').replaceChildren(...items);
+}
+function terminarRecepcion(ok, texto) {
+  const zona = $('zona');
+  zona.classList.remove('cargando');
+  zona.classList.toggle('listo', ok);
+  zona.classList.toggle('con-error', !ok);
+  $('zpTitulo').textContent = texto;
+  if (ok) for (const li of $('zpArchivos').querySelectorAll('.t-zip')) li.classList.add('leido'); // su contenido ya se abrió
+}
+/** Marca como leído (✓) el archivo en la lista de recepción. */
+function marcarLeido(f) {
+  for (const li of $('zpArchivos').children) if (li.dataset.archivo === f.name) { li.classList.add('leido'); break; }
+}
+
 async function cargar(archivos) {
   if (!estado.tramite) return; // primero se elige el tipo de trámite en el menú inicial
   mensaje('estado', 'Leyendo el expediente…');
+  mostrarRecepcion(archivos);
   try {
-    const { pdfs, imagenes, avisos: avisosComprimidos } = await clasificar(archivos);
+    const { pdfs, imagenes, avisos: avisosComprimidos, fallidos } = await clasificar(archivos);
     if (!pdfs.length) {
       if (imagenes.length && estado.datos) { await ponerFoto(elegirFoto(imagenes, estado.datos)); actualizar(); mensaje('estado', 'Fotografía actualizada.', 'ok'); return; }
-      throw new Error(avisosComprimidos.length ? avisosComprimidos.join(' ') : 'No se encontró ningún PDF. Arrastre el PDF de la solicitud de GOB.EC (y la foto).');
+      throw new Error(`No se encontró ningún PDF. Cargue el PDF de la solicitud de GOB.EC (y la foto), o la carpeta completa del expediente.${avisosComprimidos.length ? ` ${avisosComprimidos.join(' ')}` : ''}`);
     }
     // Si hay varios PDF se usa el que tiene datos de una solicitud de licencia
     let datos = null, pdf = null;
@@ -207,6 +268,7 @@ async function cargar(archivos) {
     estado.datos = normalizar(datos);
     if (avisosComprimidos.length) estado.datos.ajustes = [...(estado.datos.ajustes || []), ...avisosComprimidos];
     estado.archivoSolicitud = pdf;
+    estado.noAbiertos = fallidos;
     estado.solicitudOcr = !!textoOcr;
     if (textoOcr) estado.textoSolicitud = textoOcr;
     else try { estado.textoSolicitud = await textoPdf(pdfjsLib, await leerBytes(pdf)); } catch { estado.textoSolicitud = ''; }
@@ -246,14 +308,17 @@ async function cargar(archivos) {
     $('paso4').classList.remove('oculto');
     $('columnaDerecha').classList.remove('oculto');
     $('disposicion').classList.add('activa'); // recién ahora la página deja lugar a la columna derecha
-    mensaje('estado', `Listo: ${[estado.datos.apellidos, estado.datos.nombres].filter(Boolean).join(' ') || 'solicitud leída'}. Revise los datos abajo.`, 'ok');
+    mensaje('estado', `Listo: ${[estado.datos.apellidos, estado.datos.nombres].filter(Boolean).join(' ') || 'solicitud leída'}. Revise los datos abajo.${avisosComprimidos.length ? ` Atención: ${avisosComprimidos.length} archivo(s) no se pudieron leer (formato no admitido o comprimido dañado): ${avisosComprimidos.join(' ')}` : ''}`, avisosComprimidos.length ? 'aviso' : 'ok');
     mensaje('estadoGenerar', '');
     dibujarCampos();
     actualizar();
     dibujarAvisoTramite();
+    marcarLeido(pdf); if (foto) marcarLeido(foto);
+    terminarRecepcion(true, `Expediente recibido: solicitud${foto ? ', fotografía' : ' (sin fotografía)'} y ${otros.length} documento(s) más${avisosComprimidos.length ? ` · ${avisosComprimidos.length} no se pudieron leer` : ''}. Los documentos se marcan ✓ a medida que se leen.`);
     $('paso3').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
     mensaje('estado', mensajeError(e), 'error');
+    terminarRecepcion(false, 'No se pudo cargar el expediente: vea el mensaje de abajo.');
   }
 }
 
@@ -615,6 +680,19 @@ function sugerenciaPorFormacion(d) {
   const correos = (estado.documentos || []).filter(x => !['foto', 'solicitud'].includes(x.tipo) && x.texto)
     .map(c => ({ texto: c.texto, etiqueta: `${c.tipo === 'correo' ? 'Correo' : 'Documento'} «${c.nombre}»`, fuentes: /\b(Cs|Co|Am|Ir|Sr|Kr|Ra|Se|Tc|I|F|Ga|Lu|Y|Ni|Cf)\s*-\s*\d{1,3}\b/.test(c.texto || '') }));
   const res = sugerirPorFormacion(CATALOGO, formacion, correos);
+  // Mantenimiento sin prácticas declaradas: «Instalación y mantenimiento» para lo que nombran sus documentos
+  if (String(estado.tipo) === TIPO_MANTENIMIENTO && !res.some(a => /instalacion y mantenimiento/.test(norm(a.practica)))) {
+    const docs = correos.map(c => norm(c.texto)).join(' ');
+    const fila = t => CATALOGO.find(r => /instalacion y mantenimiento/.test(norm(r.practica)) && norm(r.tecnica).includes(t));
+    const etiqueta = 'Tipo de licencia: Mantenimiento';
+    if (/rayos x|\brx\b|tomograf|mamograf|fluorosc|panoramic|periapical|arco en c|angiograf/.test(docs) || !correos.length) {
+      const r = fila('generadores'); if (r) res.unshift({ practica: r.practica, tecnica: r.tecnica, destino: '', origen: [{ lista: 'formacion', i: 0, etiqueta, pide: ['gen'] }] });
+    }
+    if (/fuente(s)? radiactiva|\b(cs|co|am|ir|sr)-\d{2,3}\b/.test(docs)) {
+      const r = fila('fuentes'); if (r) res.push({ practica: r.practica, tecnica: r.tecnica, destino: '', origen: [{ lista: 'formacion', i: 0, etiqueta, pide: ['sel', 'abi'] }] });
+    }
+    for (const a of res) if (!a.destino) a.destino = destinoPorDefecto(CATALOGO, a.practica, a.tecnica);
+  }
   estado.practicasPorFormacion = res.length ? res.map(a => `${a.practica} (${a.origen.map(o => o.etiqueta).join('; ')})`) : null;
   return res;
 }
@@ -637,20 +715,25 @@ function practicasConDocumentos() {
 const celdaDe = k => MAPEO.tipos[estado.tipo]?.celdas_formato?.[k];
 function recalcularFilas(d) {
   const cabe = (f, texto) => { const r = cabeEnCelda(texto, celdaDe(`${f}_practica`)); return !r || r.cabe; };
-  const def = valoresPorDefecto(agrupar(CATALOGO, d.practicas_asignadas, d), estado.tipo, { cabe, tecnicasAparte: tecnicasAparte() });
+  const grupos = agrupar(CATALOGO, d.practicas_asignadas, d);
+  const def = valoresPorDefecto(grupos, estado.tipo, { cabe, tecnicasAparte: f => camposDeFila(f).includes('tecnicas'), bulto: bultoDeSolicitud(estado.textoSolicitud) });
   for (const [f, valores] of Object.entries(def)) {
     const cur = d.filas_licencia[f] = d.filas_licencia[f] || {};
     const ant = cur._def || {};
     for (const [c, v] of Object.entries(valores)) if (cur[c] === undefined || cur[c] === (ant[c] ?? '')) cur[c] = v;
     cur.practica = valores.practica; // la práctica sale siempre de los menús (no se escribe a mano)
+    // sin transporte ni importación no hay tipo de bulto (XXXXXXXX); sin radioisótopo en la matriz, tampoco radioisótopo
+    if (f !== 'todas' && !grupos[f]?.some(p => requiereBulto(p.practica))) cur.bulto = '';
+    if (f !== 'todas' && grupos[f]?.length && grupos[f].every(p => p.sinIsotopo)) cur.radioisotopo = '';
     cur._def = valores;
   }
 }
 
 const reglaFila = (f, c) => (c === 'practica' ? 'lic_practica' : c === 'energia' ? 'lic_energia' : c === 'ma' ? 'lic_ma' : 'lic_texto');
 const ROTULOS_FILA = { practica: 'Práctica (una por línea)', tecnicas: 'Técnicas (una línea por práctica)', energia: 'Potencial / energía máxima', ma: 'mA máximo',
-  radioisotopo: 'Radioisótopo (una línea por práctica)', actividad: 'Actividad máxima' };
-const FALTA_FILA = { tecnicas: 'Faltan las técnicas: escríbalas o elija la técnica en el menú de la práctica.', radioisotopo: 'Falta el radioisótopo: escríbalo (sale de la solicitud o del catálogo).' };
+  radioisotopo: 'Radioisótopo con su rango (una línea por práctica)', actividad: 'Actividad máxima', bulto: 'Tipo de bulto / categoría de bulto' };
+const FALTA_FILA = { tecnicas: 'Faltan las técnicas: escríbalas o elija la técnica en el menú de la práctica.', radioisotopo: 'Falta el radioisótopo: la solicitud no lo declara y la técnica admite varios. Escríbalo (vea abajo los de la matriz).',
+  bulto: 'Falta el tipo de bulto / categoría de bulto: la solicitud no lo indica. Escríbalo (lo exige la práctica de transporte o importación).' };
 /**
  * Columnas de cada fila de prácticas que tiene la plantilla del tipo elegido, además de la práctica (según mapeo.json):
  * Profesional A, Auxiliar B y Mantenimiento: técnicas y, en fuentes, radioisótopo; OSR: energía, mA, radioisótopo, actividad.
@@ -665,6 +748,29 @@ const tecnicasAparte = (tipo = estado.tipo) => ['gen', 'sel', 'abi'].some(f => c
 const nombreDestino = dest => (DESTINOS[dest] || 'sin fila elegida').replace(/ \(.*\)$/, '');
 const lineasDe = v => Math.max(1, String(v ?? '').split('\n').length);
 
+/**
+ * Renovación: prácticas o técnicas que no estaban en la última licencia emitida (el usuario las agrega en esta renovación,
+ * sin ampliación previa). Se muestran en el paso 4, junto a lo que se va a llenar, y como aviso.
+ */
+function dibujarAmpliacion(avisos) {
+  const caja = $('ampliacion');
+  const lic = esRenovacion() && estado.docsListo ? licenciaAnterior() : null;
+  const nuevas = lic ? practicasAmpliadas(estado.datos?.practicas_asignadas, lic.doc.texto, llevaTecnica) : [];
+  const texto = x => (x.que === 'practica' ? `la práctica «${x.practica}»` : `la técnica «${x.tecnica}» de «${x.practica}»`);
+  for (const x of nuevas) avisos.push(`Renovación: ${texto(x)} fue aumentada en comparación con la última licencia emitida para este solicitante («${lic.doc.nombre}»). Verifique que la solicite.`);
+  caja.classList.toggle('oculto', !nuevas.length);
+  caja.replaceChildren(...(nuevas.length ? [el('b', {}, 'Aumentado en esta renovación respecto a la última licencia emitida:'),
+    el('ul', {}, ...nuevas.map(x => el('li', {}, `${x.que === 'practica' ? 'Práctica' : 'Técnica'}: ${x.que === 'practica' ? x.practica : `${x.tecnica} (${x.practica})`}`)))] : []));
+}
+
+/** Práctica sin fila: la matriz no dice si sus fuentes son selladas, abiertas o ambas (p. ej. Importación y comercialización – Para fuentes). */
+function sinFilaTexto(a) {
+  const nombre = `«${a.practica}${a.tecnica ? ` – ${a.tecnica}` : ''}»`;
+  return /fuente/i.test(`${a.tecnica} ${a.practica}`) || /importacion/.test(norm(a.practica))
+    ? `${nombre} puede ser con fuentes selladas, abiertas o ambas: elija con los botones según lo que solicita el usuario: solo selladas, solo abiertas o las dos.`
+    : `${nombre}: la matriz no indica en qué fila de la licencia va: elíjala.`;
+}
+
 /** Avisos naranjas de la sección de prácticas (no impiden generar). */
 function avisosPracticas(filasVis) {
   const d = estado.datos, res = [];
@@ -674,11 +780,21 @@ function avisosPracticas(filasVis) {
   if (!asignadas.length) res.push('no hay prácticas asignadas: las filas de prácticas quedarán como en la plantilla (XXXXXXXX). Agréguelas si corresponde.');
   for (const a of asignadas) {
     if (!a.practica) { res.push('hay una línea sin práctica elegida: elíjala en el menú o quítela.'); continue; }
-    if (!a.destino) res.push(`${a.practica}: el catálogo no indica en qué fila va: agréguela con los menús de la fila que corresponda.`);
+    if (!a.destino) res.push(sinFilaTexto(a));
     for (const o of a.origen || []) {
       const declarado = o.lista === 'fuentes' ? 'fuente' : 'equipo generador';
       if ((o.lista === 'fuentes' && a.destino === 'gen') || (o.lista === 'equipos' && ['sel', 'abi', 'sel+abi'].includes(a.destino))) {
         res.push(`«${o.etiqueta}» se declaró como ${declarado}, pero en el catálogo corresponde a «${nombreDestino(a.destino)}».`);
+      }
+    }
+  }
+  const grupoFilas = agrupar(CATALOGO, asignadas, d);
+  // práctica sin técnica elegida: van todas sus técnicas de esa fila (se avisa para revisar la vista previa)
+  for (const f of ['gen', 'sel', 'abi']) {
+    if (!filasVis.has(f)) continue;
+    for (const p of grupoFilas[f] || []) {
+      if (!p.tecnicas.length && (p.tecnicasFila || []).length > 1 && (camposDeFila(f).includes('tecnicas') || f !== 'gen' || estado.tipo === '4')) {
+        res.push(`${FILAS[f]}: no se eligió técnica para «${p.practica}», así que se agregaron sus ${p.tecnicasFila.length} técnicas (${p.tecnicasFila.join(', ')}). Elija solo las que solicita y revise la vista previa para verificar que el texto no se corte.`);
       }
     }
   }
@@ -698,10 +814,13 @@ function avisosPracticas(filasVis) {
               : 'Puede quitar la técnica de alguna práctica (casillas «Técnica en la licencia») o ajustar la celda en Excel.'));
       }
     }
+    const ps = grupoFilas[f] || [];
     for (const c of camposDeFila(f)) {
+      if (c === 'bulto' && !ps.some(p => requiereBulto(p.practica))) continue; // sin transporte ni importación: XXXXXXXX
+      if (c === 'radioisotopo' && ps.length && ps.every(p => p.sinIsotopo)) continue; // la técnica no lleva radioisótopo
       const v = String(fila[c] ?? '').trim();
-      if (!v) res.push(`${FILAS[f]}: falta «${ROTULOS_FILA[c]}»: escríbalo.`);
-      else if (n > 1 && !['energia', 'ma'].includes(c) && lineasDe(v) !== n) res.push(`${FILAS[f]}: hay ${n} prácticas pero ${lineasDe(v)} línea(s) en «${ROTULOS_FILA[c]}»: escriba un valor por práctica, en el mismo orden.`);
+      if (!v) res.push(`${FILAS[f]}: ${c === 'bulto' ? FALTA_FILA.bulto.replace(/^F/, 'f') : `falta «${ROTULOS_FILA[c]}»: escríbalo.`}`);
+      else if (n > 1 && !['energia', 'ma', 'bulto'].includes(c) && lineasDe(v) !== n) res.push(`${FILAS[f]}: hay ${n} prácticas pero ${lineasDe(v)} línea(s) en «${ROTULOS_FILA[c]}»: escriba un valor por práctica, en el mismo orden.`);
     }
   }
   return res;
@@ -788,10 +907,13 @@ function contenidoPracticas(filasVis, cambio) {
     const textoLicencia = String(cur.practica || '').trim();
     const ps = f === 'todas' ? [] : grupos[f];
     const refs = !campos.some(c => VALORES.includes(c)) ? [] : ps.map(p => {
-      const vals = tecnicasDe(CATALOGO, p.practica).map(r => r.valores).filter(Boolean);
+      // fuentes: radioisótopos de la matriz con su actividad; generadores (licencias con kV / mA): valores del catálogo
+      const vals = f !== 'gen' && p.isotoposMatriz?.length
+        ? [...new Set(p.isotoposMatriz.map(x => `${x.isotopo}${x.actividad ? `: ${x.actividad}` : ''}`))]
+        : tecnicasDe(CATALOGO, p.practica).map(r => r.valores).filter(Boolean);
       const declarados = (p.origen || []).map(x => (x.lista === 'equipos' ? (dd => dd && [dd.energia, dd.ma_maximo].map(limpio).filter(Boolean).join(' / '))(d.equipos?.[x.i])
         : (dd => dd && [dd.nombre, dd.actividad].map(limpio).filter(Boolean).join(': '))(d.fuentes?.[x.i]))).filter(Boolean);
-      return el('li', {}, el('b', {}, `${p.practica}: `), `catálogo ${[...new Set(vals)].join(' · ') || 'sin valores todavía'}`,
+      return el('li', {}, el('b', {}, `${p.practica}: `), `${f !== 'gen' && p.isotoposMatriz?.length ? 'matriz' : 'catálogo'} ${[...new Set(vals)].join(' · ') || 'sin valores todavía'}`,
         declarados.length ? ` — declarado por el solicitante: ${[...new Set(declarados)].join(' · ')}` : '');
     });
     // técnica en la licencia: el técnico puede quitarla si el texto no alcanza en el formato (la técnica sigue asignada)
@@ -813,8 +935,9 @@ function contenidoPracticas(filasVis, cambio) {
         ? el('p', { class: 'texto-licencia' }, el('span', {}, 'En la licencia: '), el('b', {}, textoLicencia.split('\n').join(' · ')))
         : el('p', { class: 'ayuda-campo' }, 'Sin prácticas: esta fila queda como XXXXXXXX.'),
       textoLicencia ? casillas : null,
-      campos.length && textoLicencia ? el('div', { class: 'grilla-campos' }, ...campos.map(c => {
-        const caja = crearCampo(c, cur, cur._def || {}, { etiqueta: ROTULOS_FILA[c], regla: reglaFila(f, c), multilinea: Math.max(lineasDe(cur[c]), ps.length || 1),
+      campos.length && textoLicencia ? el('div', { class: 'grilla-campos' }, ...campos.filter(c => c !== 'bulto' || ps.some(p => requiereBulto(p.practica)))
+        .filter(c => c !== 'radioisotopo' || !ps.every(p => p.sinIsotopo)).map(c => {
+        const caja = crearCampo(c, cur, cur._def || {}, { etiqueta: ROTULOS_FILA[c], regla: reglaFila(f, c), multilinea: Math.max(lineasDe(cur[c]), c === 'bulto' ? 1 : ps.length || 1),
           aviso: v => (!v.trim() ? FALTA_FILA[c] || 'Falta el valor máximo de la práctica: escríbalo.' : '') });
         caja.dataset.fila = f;
         return caja;
@@ -824,13 +947,15 @@ function contenidoPracticas(filasVis, cambio) {
   // prácticas sugeridas que no ocupan fila (servicios de apoyo) o cuya fila no se pudo decidir
   const apoyo = asignadas.filter(a => a.practica && a.destino === 'ninguna');
   const sinFila = asignadas.filter(a => a.practica && !a.destino);
-  const otras = [...apoyo, ...sinFila].map(a => el('li', {}, `${a.practica}${a.tecnica ? ` – ${a.tecnica}` : ''}: `,
-    a.destino === 'ninguna' ? 'servicio de apoyo, no ocupa ninguna fila (queda XXXXXXXX).' : 'el catálogo no indica en qué fila va: agréguela con los menús de la fila que corresponda.',
+  const elegirFila = (a, destino) => el('button', { type: 'button', class: 'boton-fila', onclick: () => { a.destino = destino; cambio(); } }, DESTINOS[destino].replace(/ \(.*\)$/, ''));
+  const otras = [...apoyo, ...sinFila].map(a => el('li', { class: a.destino ? '' : 'sin-fila' }, a.destino === 'ninguna'
+    ? `${a.practica}${a.tecnica ? ` – ${a.tecnica}` : ''}: servicio de apoyo, no ocupa ninguna fila (queda XXXXXXXX). `
+    : el('span', {}, el('b', {}, '⚠ '), sinFilaTexto(a), ' ', el('span', { class: 'botones-fila' }, elegirFila(a, 'sel'), elegirFila(a, 'abi'), elegirFila(a, 'sel+abi'))),
     ' ', el('button', { type: 'button', class: 'enlace', onclick: () => { asignadas.splice(asignadas.indexOf(a), 1); cambio(); } }, 'Quitar')));
   res.push(el('h4', {}, 'Así quedará en la licencia'),
     el('p', { class: 'nota-campo' }, el('b', {}, 'Nota: '), 'el sistema sugiere las prácticas según lo declarado. Verifique qué solicita realmente el usuario y elija en los menús la práctica y la técnica del catálogo oficial.'),
     el('p', { class: 'ayuda-campo' }, tecnicasAparte()
-      ? `La práctica va en mayúsculas y sus técnicas en la columna «Técnicas», una línea por práctica y en el mismo orden (sin técnica elegida van todas las de la práctica)${estado.tipo === '4' ? '; en Mantenimiento la práctica es «INSTALACION Y MANTENIMIENTO» y cada línea de técnicas lleva la sigla de la práctica del equipo (RM, RO…)' : ''}. En las fuentes, el radioisótopo de cada práctica sale de lo declarado en la solicitud o, si no, del catálogo. Todo puede corregirse; «↻» vuelve a lo sugerido. Sin tildes, como en la licencia.`
+      ? `La práctica va en mayúsculas y sus técnicas en la columna «Técnicas», una línea por práctica y en el mismo orden (sin técnica elegida van todas las de la práctica)${estado.tipo === '4' ? '; en Mantenimiento la práctica es «INSTALACION Y MANTENIMIENTO» y cada línea de técnicas lleva la sigla de la práctica del equipo (RM, RO…)' : ''}. En las fuentes, el radioisótopo de cada práctica es el declarado en la solicitud con el rango de actividad de la matriz (si la técnica tiene un solo radioisótopo, ese). Todo puede corregirse; «↻» vuelve a lo sugerido. Sin tildes, como en la licencia.`
       : conValores
         ? 'Radiodiagnóstico y radiología intervencionista van sin técnica; las demás prácticas llevan debajo su técnica entre paréntesis (si no alcanza el espacio, puede quitarla con «Técnica en la licencia»). Con varias prácticas en una fila, kV y mA llevan el mayor valor. Los valores máximos salen del catálogo; puede corregirlos y «↻» vuelve al valor del catálogo.'
         : 'Esta licencia lleva solo el nombre de la práctica (sin técnica ni valores de energía, corriente o actividad).'),
@@ -852,10 +977,10 @@ function contenidoPracticas(filasVis, cambio) {
 
   // 4) Requisitos
   const req = requisitosActuales();
-  res.push(el('div', { class: 'requisitos' }, el('b', {}, 'Requisitos según el catálogo y los formatos de la Dirección (verifique que estén en el expediente):'),
+  res.push(el('div', { class: 'requisitos' }, el('b', {}, 'Requisitos según la matriz de prácticas y los formatos de la Dirección (verifique que estén en el expediente):'),
     el('ul', {}, ...Object.entries(NOMBRES_REQUISITOS()).map(([k, nombre]) => el('li', {}, `${nombre}: `,
       el('b', { class: `req-${(req[k].valor || 'nada').replace(/\s+/g, '-').toLowerCase()}` }, req[k].valor || '—'),
-      req[k].valor === 'Sin información' ? ' (el catálogo no lo indica o falta elegir la técnica)'
+      req[k].valor === 'Sin información' ? (req[k].nota ? ` (${req[k].nota}: ${req[k].por.join(', ')})` : ' (la matriz no lo indica o falta elegir la técnica)')
         : req[k].valor === 'Sí' && req[k].por?.length && !['medico', 'psicologico', 'generadores', 'fuentes'].includes(k) ? ` (${req[k].por.join(', ')})` : '')))));
   return res.filter(Boolean);
 }
@@ -1063,7 +1188,7 @@ async function lienzoDeImagen(f) {
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, c.width, c.height);
     return c;
-  } finally { URL.revokeObjectURL(url); }
+  } finally { liberarUrl(url); }
 }
 /**
  * Segunda lectura de una licencia escaneada (renovación): sus datos van en color dentro de una tabla, que la lectura
@@ -1165,9 +1290,11 @@ async function analizarDocumentos(archivos) {
     doc.titulosTabla = leido.titulosTabla;
     doc.original = { tipo: doc.tipo, emision: doc.emision };
     estado.documentos.push(doc);
+    marcarLeido(f);
     dibujarDocumentos();
   }
   estado.docsListo = true;
+  dibujarIlegibles();
   profesionDeDocumentos();
   practicasConDocumentos();
   const antes = JSON.stringify([estado.tipo, estado.datos.codigo, estado.datos.renovacion]);
@@ -1206,6 +1333,8 @@ function requisitosActuales() {
   const req = requisitos(CATALOGO, estado.datos?.practicas_asignadas || [], estado.tipo);
   if (!esRenovacion()) return { ...req, licencia_anterior: { valor: 'No', por: [] } };
   req.licencia_anterior = { valor: 'Sí', por: ['requisito de la renovación'] };
+  // desde la 2da renovación, el examen de generadores / fuentes vale en lugar del curso (matriz, columna «EXÁMENES»)
+  if (+estado.datos?.renovacion >= 2) for (const k of ['generadores', 'fuentes']) if (req[k].examen) req[k].aceptaExamen = true;
   req.capacitacion = req.capacitacion.valor === 'Sí' ? { valor: 'Sí', por: [...req.capacitacion.por, POR_RENOVACION] } : { valor: 'Sí', por: [POR_RENOVACION] };
   return req;
 }
@@ -1220,7 +1349,7 @@ function dibujarListaControl() {
   if (!d) return;
   const tramite = aDate(d.fecha_solicitud);
   $('fechaTramite').textContent = tramite
-    ? `Fecha del trámite (según la solicitud): ${ddmmaaaa(tramite)}. La vigencia se calcula con esta fecha, aunque el documento se haya subido después (subsanación): médico y laboral ${VIGENCIA_MESES.medico} meses; psicológico, generadores, fuentes y examen adicional ${VIGENCIA_MESES.psicologico} meses.`
+    ? `Fecha del trámite (según la solicitud): ${ddmmaaaa(tramite)}. La vigencia se calcula con esta fecha, aunque el documento se haya subido después (subsanación): médico y laboral ${VIGENCIA_MESES.medico} meses; psicológico, generadores, fuentes, sus exámenes y examen específico ${VIGENCIA_MESES.psicologico} meses.`
     : 'No se encontró la fecha del trámite en la solicitud.';
   // solo lo que se exige (decisión 2026-12-15); «Sin información»/«Depende del título» solo si se presentó el documento
   const lista = listaActual().filter(f => f.exige === 'Sí' || (f.exige !== 'No' && f.doc));
@@ -1232,10 +1361,12 @@ function dibujarListaControl() {
       [estadoTxt, clase] = f.exige === 'Sí' ? ['✖ Falta', 'mal'] : f.exige === 'Sin información' ? ['⚠ No encontrado: verifique si se exige', 'duda'] : f.requisito === 'capacitacion' ? ['No presentado', 'neutro'] : ['No se exige', 'neutro'];
       if (!estado.docsListo) [estadoTxt, clase] = ['…', 'neutro'];
     } else [estadoTxt, clase] = dd.posterior ? ['✔ Vigente (emitido después de la solicitud)', 'ok'] : ESTADOS[dd.estado] || ['—', 'neutro'];
-    const nota = f.requisito === 'capacitacion' && f.exige !== 'Sí' ? 'Solo si el título de tercer nivel no cubre la práctica: lo decide el técnico.'
-      : f.exige === 'Sí' && f.por?.length && ['examen_adicional', 'capacitacion', 'laboral'].includes(f.requisito) ? `Se exige por: ${f.por.join(', ')}.` : '';
+    const nota = [f.requisito === 'capacitacion' && f.exige !== 'Sí' ? 'Solo si el título de tercer nivel no cubre la práctica: lo decide el técnico.'
+      : f.exige === 'Sí' && f.por?.length && ['examen_especifico', 'capacitacion', 'laboral'].includes(f.requisito) ? `Se exige por: ${f.por.join(', ')}.`
+        : f.nota ? `${f.nota[0].toUpperCase()}${f.nota.slice(1)} (${f.por.join(', ')}).` : '',
+    f.aceptaExamen ? `Desde la 2da renovación vale el certificado del curso o el ${TIPOS_DOC[EXAMEN_EN_LUGAR_DE[f.requisito]].toLowerCase()}.` : ''].filter(Boolean).join(' ');
     return el('tr', {},
-      el('td', {}, TIPOS_DOC[f.tipo]), el('td', {}, exigeTexto(f.exige)),
+      el('td', {}, TIPOS_DOC[f.tipo], f.aceptaExamen ? ` o ${TIPOS_DOC[EXAMEN_EN_LUGAR_DE[f.requisito]].toLowerCase()}` : ''), el('td', {}, exigeTexto(f.exige)),
       el('td', {}, dd ? dd.nombre : '—', f.otros.length ? el('small', { class: 'ayuda-campo' }, ` (+${f.otros.length} más)`) : null, nota ? el('div', { class: 'ayuda-campo' }, nota) : null),
       el('td', {}, dd?.emision || '—'), el('td', {}, dd?.vence || '—'),
       el('td', { class: `estado-doc ${clase}` }, estadoTxt));
@@ -1252,7 +1383,37 @@ function accionesDoc(nombre, archivo, texto) {
     texto ? el('details', { class: 'texto-doc' }, el('summary', {}, 'Ver texto leído'), el('pre', {}, texto.trim().slice(0, 4000))) : null);
 }
 
+/**
+ * Documentos que no se pudieron leer: el archivo no se abre (dañado, con contraseña, error al abrirlo) o es un escaneo
+ * del que no se reconoce texto. Incluye la solicitud. [{nombre, motivo}]
+ */
+function documentosIlegibles() {
+  const res = [];
+  const utiles = t => String(t || '').replace(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]/g, '').length;
+  const sol = estado.archivoSolicitud;
+  if (sol && estado.datos && !String(estado.datos.cedula || '').trim() && !String(estado.datos.apellidos || '').trim()) {
+    res.push({ nombre: rutaDe(sol), motivo: utiles(estado.textoSolicitud) < 80 ? 'escaneo ilegible: no se reconoce texto' : 'no se encontraron sus datos (formato no reconocido)' });
+  }
+  for (const f of estado.noAbiertos || []) res.push(f);
+  for (const d of estado.documentos || []) {
+    if (d.tipo === 'foto') continue;
+    if (d.lectura === 'error') res.push({ nombre: d.nombre, motivo: `no se pudo abrir el archivo${d.error ? ` (${d.error})` : ': está dañado o presenta un error al abrirlo'}` });
+    else if (utiles(d.texto) < 60) res.push({ nombre: d.nombre, motivo: /imagen/.test(d.lectura) ? 'escaneo ilegible: no se reconoce texto' : 'no tiene texto legible (escaneado o en blanco)' });
+  }
+  return res;
+}
+function dibujarIlegibles() {
+  const lista = estado.docsListo ? documentosIlegibles() : [];
+  const caja = $('docsIlegibles');
+  caja.classList.toggle('oculto', !lista.length);
+  caja.replaceChildren(...(lista.length ? [
+    el('b', {}, `⚠ ${lista.length === 1 ? 'Un documento no se pudo leer' : `${lista.length} documentos no se pudieron leer`}`),
+    el('p', {}, 'El sistema no pudo leerlos: están escaneados con poca calidad (formato que el sistema no detecta) o presentan un error al abrirlos. Revíselos con «Revisar documento» y, si hace falta, pida al usuario que los vuelva a subir.'),
+    el('ul', {}, ...lista.map(x => el('li', {}, el('b', {}, `«${x.nombre}»`), `: ${x.motivo}.`)))] : []));
+}
+
 function dibujarDocumentos() {
+  dibujarIlegibles();
   const docs = estado.documentos || [];
   const tramite = aDate(estado.datos?.fecha_solicitud);
   // la solicitud de GOB.EC también se puede revisar (su tipo y fecha no se editan: la fecha del trámite es la base de las vigencias)
@@ -1457,7 +1618,7 @@ async function dibujarVisor() {
         ctx.translate(c.width / 2, c.height / 2); ctx.rotate(visor.giro * Math.PI / 180);
         ctx.drawImage(img, -w * esc / 2, -h * esc / 2, w * esc, h * esc);
         poner(c);
-      } finally { URL.revokeObjectURL(url); }
+      } finally { liberarUrl(url); }
       return;
     }
     const tarea = pdfjsLib.getDocument({ data: await leerBytes(f), verbosity: 0, disableFontFace: true });
@@ -1570,7 +1731,12 @@ async function actualizar() {
     if (estado.renovacionDeLicencia && d.renovacion === String(+lic?.renovacion + 1)) avisos.push(`N° de renovación: la solicitud no lo indica; se puso ${d.renovacion} (la última licencia emitida es la renovación N° ${lic.renovacion}). Verifique.`);
     avisos.push(...avisosRenovacion(d, lic, { docsListo: !!estado.docsListo }));
   }
-  if (estado.docsListo) avisos.push(...avisosDocumentos(listaActual(), estado.datos).map(a => `Documentos: ${a}`));
+  dibujarAmpliacion(avisos);
+  if (estado.docsListo) {
+    const ilegibles = documentosIlegibles();
+    if (ilegibles.length) avisos.push(`Documentos que no se pudieron leer (${ilegibles.length}): ${ilegibles.map(x => `«${x.nombre}» (${x.motivo})`).join('; ')}. Revíselos.`);
+    avisos.push(...avisosDocumentos(listaActual(), estado.datos).map(a => `Documentos: ${a}`));
+  }
   else if (estado.documentos) avisos.push('Documentos: todavía se están leyendo los certificados (ver «Documentos del expediente»).');
   if (!estado.foto) avisos.push(estado.imagenes.length ? 'No se pudo leer la fotografía.' : 'No se encontró la fotografía: la licencia saldrá sin foto (puede agregarla con «Cambiar foto…»).');
   else if (estado.imagenes.length > 1) avisos.push(`Había ${estado.imagenes.length} imágenes; se eligió «${estado.foto.nombre}». Verifique que sea la correcta.`);
@@ -1707,11 +1873,70 @@ async function generar() {
     // los demás avisos ya se muestran en el paso 3; aquí solo lo nuevo (p. ej. si la foto no se pudo insertar)
     const extra = res.avisos.filter(a => a.startsWith('No se pudo insertar') || a.startsWith('El mapeo no define'));
     mensaje('estadoGenerar', `Descargado: ${res.nombre}. Ábralo en Excel y complete lo que corresponde a los revisores.${extra.length ? ' Aviso: ' + extra.join(' · ') : ''}`, extra.length ? 'error' : 'ok');
+    await registrarEnBase(mt);
   } catch (e) {
     mensaje('estadoGenerar', `No se pudo generar: ${e.message || e}`, 'error');
   } finally {
     actualizar(); // reactiva el botón solo si no hay errores en rojo
   }
+}
+
+// ----------------------------------------------------------------------------- base de datos (registroBD.js)
+/** Agrega la licencia recién generada a la base de datos del técnico (si subió su Excel). Nunca impide la descarga. */
+async function registrarEnBase(mt) {
+  try {
+    const registro = registroDeLicencia(estado.datos, { tipo: estado.tipo, nombreTipo: NOMBRES_TIPO[estado.tipo], mapeoTipo: mt,
+      elaborado: firmantesActuales()?.elaborado || '', fecha: new Date() });
+    const r = await BD.registrar(ExcelJS, registro);
+    const quien = registro.nombre || registro.cedula;
+    if (!r) mensaje('estadoBD', 'Esta licencia no se registró: no hay una base de datos cargada. Suba su Excel o empiece una base nueva para registrar las siguientes.', 'aviso');
+    else mensaje('estadoBD', `✔ ${quien} ${r.nuevo ? `se agregó a su base de datos con el N° ${r.numero}` : `ya estaba en su base de datos (N° ${r.numero}): se actualizó su fila`}.`, 'ok');
+  } catch (e) {
+    mensaje('estadoBD', `No se pudo registrar la licencia en la base de datos (${e.message || e}). La licencia sí se descargó.`, 'aviso');
+  }
+  await mostrarBaseDatos();
+}
+
+async function mostrarBaseDatos() {
+  const base = await baseCargadaSegura();
+  const ver = (id, si) => $(id).classList.toggle('oculto', !si);
+  ver('bdSubirEt', !base); ver('bdNueva', !base && !!ENCABEZADO_BD); ver('bdDescargar', !!base); ver('bdTerminar', !!base);
+  $('baseDatos').classList.toggle('activa', !!base);
+  const hoy = base?.hoy || [];
+  $('bdEstado').textContent = base
+    ? `Base de datos cargada: «${base.nombre}». Cada licencia que genere se agrega sola. ${hoy.length ? `Hoy: ${hoy.length} licencia(s).` : 'Todavía no se ha registrado ninguna licencia.'} Al terminar, use «Terminar el día»: descarga el Excel actualizado y lo quita de este navegador.`
+    : 'Suba su Excel de la base de datos al empezar el día (o empiece una base nueva): cada licencia que genere se agregará sola, una vez por cédula + tipo + N° de renovación. Al terminar el día, descárguelo actualizado.';
+  ver('bdHoy', hoy.length > 0);
+  $('bdHoy').replaceChildren(...hoy.map(x => el('li', {}, el('b', {}, `N° ${x.numero}`), ` ${x.nombre || x.cedula} · ${x.tipo}${x.nuevo ? '' : ' (actualizada)'}`)));
+}
+const baseCargadaSegura = () => BD.baseCargada().catch(() => null);
+
+function prepararBaseDatos() {
+  const fallo = e => mensaje('estadoBD', `Base de datos: ${e.message || e}`, 'error');
+  const bajar = base => descargar(base.bytes, base.nombre.replace(/\.xlsx$/i, '') + '.xlsx');
+  $('bdSubir').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    try { await BD.subirBase(ExcelJS, f); mensaje('estadoBD', `✔ «${f.name}» cargado: las licencias que genere se agregarán a este Excel.`, 'ok'); } catch (err) { fallo(err); }
+    mostrarBaseDatos();
+  });
+  $('bdNueva').addEventListener('click', async () => {
+    try { await BD.baseNueva(ExcelJS, ENCABEZADO_BD, `BASE DE DATOS ${firmantesActuales()?.elabIniciales || 'LICENCIAS'} ${new Date().toISOString().slice(0, 10)}.xlsx`); mensaje('estadoBD', '✔ Base nueva creada con el encabezado de la matriz.', 'ok'); } catch (err) { fallo(err); }
+    mostrarBaseDatos();
+  });
+  $('bdDescargar').addEventListener('click', async () => {
+    const base = await baseCargadaSegura();
+    if (base) { bajar(base); mensaje('estadoBD', `Se descargó «${base.nombre}» actualizado. Sigue cargado: puede seguir generando licencias.`, 'ok'); }
+  });
+  $('bdTerminar').addEventListener('click', async () => {
+    const base = await baseCargadaSegura();
+    if (!base) return;
+    bajar(base);
+    await BD.quitarBase();
+    mensaje('estadoBD', `✔ Se descargó «${base.nombre}» con ${base.hoy?.length || 0} licencia(s) de hoy y se quitó de este navegador. Mañana vuelva a subirlo.`, 'ok');
+    mostrarBaseDatos();
+  });
+  mostrarBaseDatos();
 }
 
 /** Mensaje emergente antes de generar cuando un campo excede su largo pero se deja generar. */
@@ -1778,8 +2003,8 @@ function elegirTramite(tramite, { releer = false } = {}) {
   $('tramiteActual').classList.remove('oculto');
   document.body.dataset.tramite = tramite;
   $('ayudaZona').textContent = tramite === 'renovacion'
-    ? 'PDF de la solicitud de renovación de GOB.EC + última licencia emitida + foto (.jpg, .png o dentro de un .zip o .rar)'
-    : 'PDF de solicitud de GOB.EC + foto (.jpg, .png o dentro de un .zip o .rar)';
+    ? 'Renovación: incluya la solicitud de renovación de GOB.EC, la última licencia emitida, la foto y los certificados.'
+    : 'Primera vez: incluya la solicitud de GOB.EC, la foto y los certificados.';
   if (!cambia) return;
   if (estado.datos) reiniciarExpediente();
   if (releer && archivos) cargar(archivos);
@@ -1899,19 +2124,25 @@ function iniciar() {
     zona.classList.remove('encima');
     cargar(await archivosDeArrastre(e.dataTransfer));
   });
+  // formatos que se aceptan (formatos.js): el selector de archivos solo muestra esos; los demás se avisan al cargarlos
+  $('elegirArchivos').accept = ACEPTA;
+  $('cambiarFoto').accept = ACEPTA.split(',').filter(x => !/pdf|rar/.test(x)).join(',');
+  $('formatosImagen').textContent = FORMATOS_IMAGEN;
+  $('noAdmitidos').textContent = LISTA_NO_ADMITIDOS;
   for (const id of ['elegirArchivos', 'elegirCarpeta']) {
     $(id).addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) cargar(fs); });
   }
   $('cambiarFoto').addEventListener('change', async e => {
     const fs = [...e.target.files]; e.target.value = '';
-    const { imagenes } = await clasificar(fs);
-    if (!imagenes.length) return;
+    const { imagenes, avisos } = await clasificar(fs);
+    if (!imagenes.length) { mensaje('estado', avisos.length ? avisos.join(' ') : `La foto debe ser una imagen (${FORMATOS_IMAGEN}).`, 'error'); return; }
     estado.imagenes = [imagenes[0]];
     await ponerFoto(imagenes[0]);
     actualizar();
   });
   $('quitarFoto').addEventListener('click', async () => { estado.imagenes = []; await ponerFoto(null); actualizar(); });
   $('generar').addEventListener('click', generar);
+  prepararBaseDatos();
 }
 
 iniciar();
