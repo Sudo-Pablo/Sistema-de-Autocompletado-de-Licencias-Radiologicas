@@ -144,7 +144,13 @@ decisión 2026-12-23). El flujo es el mismo en todos los navegadores:
   - «humedad», «densidad» o «densímetro» indican Medidores Nucleares (portátiles).
   - Errores de tipeo: una palabra de 7+ letras que difiere en una letra de una del catálogo se corrige
     («convecional» → «convencional»).
+  - «tomógrafo» sin contexto dental, de seguridad, PET ni veterinario indica Tomografía Computarizada (médica).
+  - «mastografía» es sinónimo de «mamografía».
   - Si no se nombra veterinaria (ni animal), las técnicas veterinarias no compiten con las médicas.
+  - En una búsqueda sin práctica clara, «diagnóstico» o «terapia» solos no indican técnica (evitaba asignar Medicina
+    Nuclear a cualquier equipo «de diagnóstico»). Si empatan dos técnicas, gana la que coincide con su nombre completo.
+  - Si una línea nombra dos prácticas («Radiodiagnóstico médico y radiología intervencionista · Tomógrafo»), la
+    técnica se busca solo entre esas dos.
   - Relleno con explicación («NA por primera vez») también es vacío; «Na-22» no, porque es un radioisótopo.
 - **Mantenimiento sin prácticas declaradas:** se sugiere «Instalación y mantenimiento». Es para equipos generadores
   si los documentos nombran rayos X, tomografía, etc., y para fuentes si nombran fuentes o radioisótopos.

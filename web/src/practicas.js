@@ -317,6 +317,7 @@ const raices = texto => unicos(norm(String(texto || '')).split(/[^a-z0-9ñ]+/)
   .filter(p => p.length >= 3 && !VACIAS.has(p) && !/^\d+$/.test(p)).map(p => p.slice(0, 7)));
 // palabras que no indican la práctica (aparecen en casi cualquier solicitud): "rayos x", "radiación ionizante"
 const NO_PRACTICA = new Set(['rayos', 'radiaci', 'ioniza', 'generad']);
+const GENERICAS = ['diagnos', 'terapia', 'terapeu', 'tratami'];
 const SEPARADOR = /[,;/\n)]|\s-\s|-|\s+y\s+|\s+e\s+/i;
 
 function indice(cat) {
@@ -373,6 +374,9 @@ function sinonimos(texto) {
   if (dental) extra.push('odontologico');
   // «Radiodiagnóstico» sin más: el médico (lo odontológico y veterinario siempre se nombra)
   else if (/radiodiagnostic/.test(t) && !/veterin/.test(t)) extra.push('medico');
+  // «tomógrafo» sin otra indicación: el médico (el dental, de seguridad, PET o veterinario se nombran)
+  if (/tomograf/.test(t) && !dental && !/carga|equipaje|seguridad|positron|\bpet\b|veterin|radiodiagnostico (odontolog|veterin)/.test(t) && !extra.includes('medico')) extra.push('radiodiagnostico medico');
+  if (/mastograf|mamograf/.test(t) && !/positron|emision/.test(t)) extra.push('mamografia');
   // medidor de humedad y densidad (Troxler): medidores nucleares portátiles
   if (/humedad|densidad|densimetr|troxler/.test(t) && !/medidor/.test(t)) extra.push('medidores nucleares portatiles');
   return extra;
@@ -428,11 +432,27 @@ export function sugerirElemento(cat, textos) {
     for (const s of segmentos) {
       // la técnica debe coincidir por sí misma ("rayos x" no basta); el nombre de la práctica solo ayuda a desempatar
       // ("industria" es parte del nombre de varias prácticas: no indica la técnica "Gammagrafía Industrial")
-      const cand = puntajeTecnica(ix, s, cat, x => ix.dfT.get(x), [...ix.rp.values()].flat()).map(c => (c.puntaje >= 0.3 ? { ...c, puntaje: c.puntaje + (pPorNombre.get(c.r.practica) || 0) } : { ...c, puntaje: 0 }));
+      // «diagnóstico» o «terapia» solos no indican la técnica (todas las prácticas médicas diagnostican)
+      const cand = puntajeTecnica(ix, s, cat, x => ix.dfT.get(x), [...ix.rp.values()].flat().concat(GENERICAS)).map(c => (c.puntaje >= 0.3 ? { ...c, puntaje: c.puntaje + (pPorNombre.get(c.r.practica) || 0) } : { ...c, puntaje: 0 }));
       // lo veterinario siempre se nombra: sin «veterinario»/«animal» esas filas no compiten (empataban con el médico)
       const veter = /veterin|animal|mascota/.test(norm(textos.join(' ')));
-      const m = mejorUnico(veter ? cand : cand.map(c => (/veterin/.test(norm(c.r.practica)) ? { ...c, puntaje: 0 } : c)), false); // sin práctica clara, un empate es ambiguo: lo decide el técnico
+      // en un empate gana la técnica cuyo nombre coincide completo («Mamografía» y no «MEP (mamografía por emisión…)»);
+      // si también empatan en eso, es ambiguo: lo decide el técnico
+      const m = mejorUnico(veter ? cand : cand.map(c => (/veterin/.test(norm(`${c.r.practica} ${c.r.tecnica}`)) ? { ...c, puntaje: 0 } : c)));
       if (m && m.puntaje >= 0.5) res.push({ practica: m.r.practica, tecnica: m.r.tecnica });
+    }
+  }
+  // último recurso: nombra dos o más prácticas a la vez («Radiodiagnóstico médico y radiología intervencionista · Tomógrafo»):
+  // la técnica se busca solo entre esas prácticas
+  const maxP = Math.max(0, ...pp.map(x => x.puntaje));
+  const empatadas = practica || !maxP ? [] : pp.filter(x => Math.abs(x.puntaje - maxP) < 1e-9).map(x => x.p);
+  if (!res.length && empatadas.length > 1) {
+    const filas = cat.filter(r => empatadas.includes(r.practica));
+    const df = new Map();
+    for (const r of filas) for (const x of ix.rt.get(r.id)) df.set(x, (df.get(x) || 0) + 1);
+    for (const s of segmentos) {
+      const m = mejorUnico(puntajeTecnica(ix, s, filas, x => df.get(x), empatadas.flatMap(p => ix.rp.get(p))));
+      if (m && m.puntaje >= 0.5 && !res.some(x => x.practica === m.r.practica && x.tecnica === m.r.tecnica)) res.push({ practica: m.r.practica, tecnica: m.r.tecnica });
     }
   }
   return res;
