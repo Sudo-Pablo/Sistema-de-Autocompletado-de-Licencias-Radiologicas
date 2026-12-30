@@ -263,7 +263,7 @@ El código está en `web/`. El detalle técnico, las pruebas y la publicación e
 
 - Los expedientes reales (PDF, fotos, certificados, licencias) **nunca se suben** a GitHub. El archivo `.gitignore`
   excluye:
-  - `Licencias_reales_de_prueba/` y las salidas;
+  - `Licencias_reales_de_prueba/`, `casosAnalisis/` y las salidas;
   - todo PDF, imagen, `.zip` o `.rar`;
   - la MATRIZ y las bases de datos;
   - los borradores de `plantillas/`.

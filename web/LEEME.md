@@ -144,7 +144,9 @@ decisión 2026-12-23). El flujo es el mismo en todos los navegadores:
   como práctica no reconocida ni piden energía (`sinDato` en `practicas.js`).
 - **Sinónimos de práctica** (`sinonimos`):
   - «dental», «bucal», «panorámico», «periapical» y «cefalométrico» indican Radiodiagnóstico Odontológico;
-  - «Radiodiagnóstico» a secas indica el Médico.
+  - «Radiodiagnóstico» a secas indica el Médico. Se mira todo lo declarado del equipo (práctica y técnica juntas):
+    «RADIODIAGNOSTICO · PANORAMICA DENTAL» es Odontológico y «RADIODIAGNOSTICO · INTERVENCIONISMO RADIOLOGICO» es
+    Radiología Intervencionista (antes empataban con el Médico y quedaban sin reconocer).
   - «humedad», «densidad» o «densímetro» indican Medidores Nucleares (portátiles).
   - Errores de tipeo: una palabra de 7+ letras que difiere en una letra de una del catálogo se corrige
     («convecional» → «convencional»).
@@ -153,6 +155,15 @@ decisión 2026-12-23). El flujo es el mismo en todos los navegadores:
   - Si no se nombra veterinaria (ni animal), las técnicas veterinarias no compiten con las médicas.
   - En una búsqueda sin práctica clara, «diagnóstico» o «terapia» solos no indican técnica (evitaba asignar Medicina
     Nuclear a cualquier equipo «de diagnóstico»). Si empatan dos técnicas, gana la que coincide con su nombre completo.
+  - **Fuentes reconocidas por su radioisótopo** (`sugerirFuente`, 2026-12-30): si el texto de una fuente no basta
+    («TECNECIO-99 · DIAGNOSTICO»), la práctica sale del radioisótopo: las técnicas de fuentes selladas o abiertas que lo
+    tienen en la matriz (sin las de servicio: transporte, importación, producción, desechos, mantenimiento, dosimetría,
+    metrología, monitoreo). Si son de varias prácticas (Cs-137), decide el texto; si no, queda para el técnico. La
+    técnica se busca con el texto dentro de la práctica («DIAGNOSTICO Y TERAPIA» → las dos). Un radioisótopo que no está
+    en la matriz (O-15, C-11) con «diagnóstico» o «terapia» va a esa técnica de Medicina Nuclear.
+    `radioisotoposEn` entiende los nombres en español («YODO -131» → I-131, «TECNECIO-99» → Tc-99, «tritio» → H-3,
+    «MIBG» → I-131 MIBG), y `mismoIsotopo` acepta la «m» omitida (Tc-99 = Mo/Tc-99m). El radioisótopo propuesto usa
+    el nombre de la matriz, igual que la opción del menú.
   - Si una línea nombra dos prácticas («Radiodiagnóstico médico y radiología intervencionista · Tomógrafo»), la
     técnica se busca solo entre esas dos.
   - Relleno con explicación («NA por primera vez») también es vacío; «Na-22» no, porque es un radioisótopo.
@@ -261,6 +272,10 @@ Todo se procesa en el navegador; nada sale del equipo.
 - La lógica sin navegador está en `src/renovacion.js`: tipo de trámite de la solicitud (renovación, emisión,
   actualización), reconocimiento y lectura de la última licencia emitida (código, cédula, N° de renovación, tipo,
   profesión, fechas) y avisos de la renovación.
+- Código de la última licencia (`leerLicenciaAnterior`): junto al rótulo «LICENCIA N°»; si no, el primero con forma de
+  código de oficina (C-, G-, Q- y 3 a 5 dígitos) en la parte de arriba; si no, el único con esa forma en todo el texto
+  (formato antiguo de la Subsecretaría de Control y Aplicaciones Nucleares, que lo pone cerca de las firmas: «Q-1522»).
+  Los radioisótopos («I-131», «TC-99») nunca se toman como código.
 - La última licencia es el tipo de documento `licencia_anterior` (`documentos.js`). Si es un escaneo y faltan datos,
   `ocrLicencia` (en `app.js`) la vuelve a leer con el canal de color más oscuro (los datos van en rojo) y con
   `psm` 3 y 6 de Tesseract.

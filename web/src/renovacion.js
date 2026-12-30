@@ -17,6 +17,10 @@ export function tramiteDeSolicitud(datos = {}, texto = '') {
 
 // Código de la licencia: «C-2012», «G-4344», «Q-2256» (letra de la oficina, guion, número)
 const CODIGO = /\b([A-Z]{1,3})\s?[-–]\s?(\d{2,6})\b/;
+// radioisótopos que aparecen en las licencias («I-131», «TC-99», «CS-137»): no son códigos. Los códigos de las oficinas
+// (C-, G-, Q- con 3 o más dígitos: «C-2012») sí lo son aunque «C» sea el carbono.
+const SIMBOLOS = new Set('H C N O F NA P K CR MN FE CO NI CU ZN GA GE SE BR KR RB SR Y ZR MO TC PD AG CD IN SN SB I XE CS BA CE PM SM EU GD TB HO ER YB LU W RE IR AU TL PB BI PO RA AC TH U PU AM CM CF'.split(' '));
+const esIsotopo = (letras, num) => SIMBOLOS.has(letras) && !(/^[CGQ]$/.test(letras) && num.length >= 3) && num.length <= 3;
 /** ¿Tiene forma de código de licencia? (no una cédula ni «LOA») */
 export const codigoValido = c => /^[A-Z]{1,3}-\d{2,6}$/.test(String(c || '').trim());
 /** «c - 2012» -> «C-2012»; lo demás, en mayúsculas y sin espacios sobrantes. */
@@ -78,13 +82,19 @@ export function leerLicenciaAnterior(texto) {
   lineas.forEach((l, i) => {
     if (codigo || !/c[oó]digo|licencia n[°º*o]|autorizaci[oó]n n[°º*o]/i.test(l)) return;
     for (const x of lineas.slice(Math.max(0, i - 2), i + 2)) {
-      const m = x.toUpperCase().match(CODIGO);
-      if (m && !/^(N|NO)$/.test(m[1])) { codigo = `${m[1]}-${m[2]}`; break; }
+      const m = [...x.toUpperCase().matchAll(new RegExp(CODIGO.source, 'g'))].find(y => !/^(N|NO)$/.test(y[1]) && !esIsotopo(y[1], y[2]));
+      if (m) { codigo = `${m[1]}-${m[2]}`; break; }
     }
   });
   if (!codigo) { // sin rótulo reconocible (OCR): el primero con forma de código en la parte de arriba
-    const m = original.slice(0, Math.max(400, original.length * 0.4)).toUpperCase().match(CODIGO);
+    // solo la forma de los códigos de las oficinas (C-, G-, Q- y 3 a 5 dígitos): «TC-99» o «I-131» son radioisótopos
+    const m = original.slice(0, Math.max(400, original.length * 0.4)).toUpperCase().match(/\b([CGQ])\s?[-–]\s?(\d{3,5})\b/);
     if (m) codigo = `${m[1]}-${m[2]}`;
+  }
+  if (!codigo) { // formato antiguo: el PDF pone el código al final (cerca de las firmas). Solo la forma de las oficinas
+    // (C-, G-, Q- y 3 a 5 dígitos: «Q-1522») y si es uno solo, para no confundirlo con radioisótopos («I-131», «F-18»)
+    const ms = [...new Set([...original.toUpperCase().matchAll(/\b([CGQ])\s?[-–]\s?(\d{3,5})\b/g)].map(m => `${m[1]}-${m[2]}`))];
+    if (ms.length === 1) codigo = ms[0];
   }
   const ren = t.match(/renovacion\s*n[^0-9a-z]{0,6}(\d{1,2})\b/);
   const ced = t.replace(/(\d)[ .-](?=\d)/g, '$1').match(/cedula\s*:?\s*(\d{10})\b/) || t.match(/(?<!\d)(\d{10})(?!\d)/);

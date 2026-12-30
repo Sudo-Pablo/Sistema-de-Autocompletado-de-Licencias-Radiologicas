@@ -48,6 +48,11 @@ const partesIsotopo = k => k.split('/').filter(Boolean);
 export function mismoIsotopo(declarado, deMatriz) {
   const a = claveIsotopo(declarado), b = claveIsotopo(deMatriz);
   if (!a || !b) return false;
+  // el solicitante suele omitir la «m» del metaestable: «Tecnecio-99» es el «Tc-99m» de la matriz
+  if (/\d$/.test(a) && mismoClave(`${a}m`, b)) return true;
+  return mismoClave(a, b);
+}
+function mismoClave(a, b) {
   if (a.replace(/\//g, '') === b.replace(/\//g, '')) return true;
   const pa = partesIsotopo(a), pb = partesIsotopo(b);
   return pa.length === 1 ? pb.includes(pa[0]) && /\d/.test(pa[0]) : pb.length === 1 && pa.includes(pb[0]) && /\d/.test(pb[0]);
@@ -294,10 +299,24 @@ export function valoresFuente(texto) {
 }
 /** Radioisótopos que nombra un texto libre (fuente declarada, correo): «Cs-137», «Am-241/Be», «Ir 192». */
 const ELEMENTOS = /^(Cs|Co|Am|Ir|Sr|Kr|Ra|Se|Tc|I|F|Ga|Lu|Y|Ni|Fe|Cd|Ba|Na|Cf|Pu|Pm|Tl|Ge|Bi|Po|C|H|Sm|U|Th|Yb|Cr|Mo|In|Xe|Rb|Pd|Re|Er|Gd|W|P|K|Pb|Sc|Br|Cm|Ac|Zn|Mn|Ho|Eu|Ce|Sb|Ag|Tb)$/;
+// nombres en español con que los solicitantes escriben los radioisótopos («TECNECIO-99», «YODO -131», «CESIO 137»)
+const NOMBRES_ELEMENTO = { tecnecio: 'Tc', yodo: 'I', iodo: 'I', samario: 'Sm', galio: 'Ga', fluor: 'F', lutecio: 'Lu', oxigeno: 'O',
+  indio: 'In', carbono: 'C', cesio: 'Cs', cobalto: 'Co', americio: 'Am', iridio: 'Ir', estroncio: 'Sr', radio: 'Ra', selenio: 'Se',
+  itrio: 'Y', niquel: 'Ni', hierro: 'Fe', cadmio: 'Cd', bario: 'Ba', sodio: 'Na', californio: 'Cf', plutonio: 'Pu', prometio: 'Pm',
+  talio: 'Tl', germanio: 'Ge', bismuto: 'Bi', polonio: 'Po', hidrogeno: 'H', uranio: 'U', torio: 'Th', iterbio: 'Yb', cromo: 'Cr',
+  molibdeno: 'Mo', xenon: 'Xe', kripton: 'Kr', rubidio: 'Rb', paladio: 'Pd', renio: 'Re', erbio: 'Er', gadolinio: 'Gd',
+  wolframio: 'W', tungsteno: 'W', fosforo: 'P', potasio: 'K', plomo: 'Pb', escandio: 'Sc', bromo: 'Br', curio: 'Cm', actinio: 'Ac',
+  zinc: 'Zn', manganeso: 'Mn', holmio: 'Ho', europio: 'Eu', cerio: 'Ce', antimonio: 'Sb', plata: 'Ag', terbio: 'Tb' };
+const RE_NOMBRE_ELEMENTO = new RegExp(`\\b(${Object.keys(NOMBRES_ELEMENTO).join('|')})\\s*[-–]?\\s*(\\d{2,3})(m)?\\b(?!\\s*[-/.,]\\s*\\d)`, 'g');
 export function radioisotoposEn(texto) {
   const t = String(texto || '');
-  return [...new Set([...t.matchAll(/\b([A-Z][a-z]?)\s*[-–]?\s*(\d{1,3})(m)?(\s*\/\s*Be)?\b(?!\s*[-/.,]\s*\d)/g)]
-    .filter(m => ELEMENTOS.test(m[1])).map(m => `${m[1]}-${m[2]}${m[3] || ''}${m[4] ? '/Be' : ''}`))];
+  const res = [...t.matchAll(/\b([A-Z][a-z]?)\s*[-–]?\s*(\d{1,3})(m)?(\s*\/\s*Be)?\b(?!\s*[-/.,]\s*\d)/g)]
+    .filter(m => ELEMENTOS.test(m[1])).map(m => `${m[1]}-${m[2]}${m[3] || ''}${m[4] ? '/Be' : ''}`);
+  const n = norm(t);
+  for (const m of n.matchAll(RE_NOMBRE_ELEMENTO)) res.push(`${NOMBRES_ELEMENTO[m[1]]}-${m[2]}${m[3] || ''}`);
+  if (/\btritio\b/.test(n)) res.push('H-3');
+  if (/\bmibg\b/.test(n) && !res.length) res.push('I-131 MIBG'); // metaiodobencilguanidina: se marca con yodo-131
+  return [...new Set(res)];
 }
 // para comparar energías con distinta unidad (150 kV < 18 MV)
 const FACTOR = { kev: 1e-3, kv: 1, kvp: 1, mv: 1e3, mev: 1e3 };
@@ -367,13 +386,15 @@ export function declarados(datos) {
 }
 
 /** Palabras que el solicitante usa en lugar del nombre oficial de la práctica (raíces que se agregan). */
-function sinonimos(texto) {
-  const t = norm(String(texto || ''));
-  const dental = /dental|bucal|odont|panoram|periapic|cefalom|intraoral|maxilo/.test(t);
+// contexto: todo lo declarado del mismo equipo o fuente (práctica y técnica): «RADIODIAGNOSTICO · PANORAMICA DENTAL» es
+// odontológico y «RADIODIAGNOSTICO · INTERVENCIONISMO RADIOLOGICO» es intervencionismo, aunque cada campo por separado no lo diga
+function sinonimos(texto, contexto = texto) {
+  const t = norm(String(texto || '')), ctx = norm(String(contexto || ''));
+  const dental = /dental|bucal|odont|panoram|periapic|cefalom|intraoral|maxilo/.test(ctx);
   const extra = [];
-  if (dental) extra.push('odontologico');
-  // «Radiodiagnóstico» sin más: el médico (lo odontológico y veterinario siempre se nombra)
-  else if (/radiodiagnostic/.test(t) && !/veterin/.test(t)) extra.push('medico');
+  if (dental) { if (/dental|bucal|odont|panoram|periapic|cefalom|intraoral|maxilo|radiodiagnostic/.test(t)) extra.push('odontologico'); }
+  // «Radiodiagnóstico» sin más: el médico (lo odontológico, veterinario e intervencionista siempre se nombra)
+  else if (/radiodiagnostic/.test(t) && !/veterin|intervenc|hemodinam|angiograf|litotri/.test(ctx)) extra.push('medico');
   // «tomógrafo» sin otra indicación: el médico (el dental, de seguridad, PET o veterinario se nombran)
   if (/tomograf/.test(t) && !dental && !/carga|equipaje|seguridad|positron|\bpet\b|veterin|radiodiagnostico (odontolog|veterin)/.test(t) && !extra.includes('medico')) extra.push('radiodiagnostico medico');
   if (/mastograf|mamograf/.test(t) && !/positron|emision/.test(t)) extra.push('mamografia');
@@ -403,7 +424,9 @@ function corregir(ix, texto) {
 export function sugerirElemento(cat, textos) {
   const ix = indice(cat);
   // errores de tipeo («convecional») y nombres comunes («panorámica dental», «humedad») antes de comparar
-  textos = textos.map(t => corregir(ix, t)).map(t => `${t} ${sinonimos(t).join(' ')}`.trim());
+  textos = textos.map(t => corregir(ix, t));
+  const contexto = textos.join(' ');
+  textos = textos.map(t => `${t} ${sinonimos(t, contexto).join(' ')}`.trim());
   const todas = raices(textos.join(' ')).filter(x => !NO_PRACTICA.has(x));
   const pp = ix.practicas.map(p => {
     const rp = ix.rp.get(p);
@@ -458,6 +481,39 @@ export function sugerirElemento(cat, textos) {
   return res;
 }
 
+// prácticas de servicio que también listan radioisótopos en la matriz: no se deducen solo por el radioisótopo (si el
+// solicitante las pide, las nombra y se reconocen por el texto)
+const SERVICIO = /transporte|importacion|produccion de radioisotopos|gestion de desechos|instalacion y mantenimiento|dosimetria|metrologia|monitoreo/;
+/**
+ * Fuente que el texto no basta para reconocer (p. ej. «TECNECIO-99 · DIAGNOSTICO»: «diagnóstico» solo no indica la
+ * técnica en un equipo). La práctica sale del radioisótopo declarado: las técnicas de fuentes (selladas o abiertas) que lo
+ * tienen en la matriz; si son de varias prácticas, decide el texto. Sin radioisótopo en la matriz (O-15, C-11), una
+ * fuente con «diagnóstico» o «terapia» va a la técnica de fuentes que se llama así (Medicina Nuclear). La técnica se busca
+ * con el texto dentro de la práctica («diagnóstico y terapia» -> las dos); si no, la única que tiene ese radioisótopo.
+ */
+function sugerirFuente(cat, textos) {
+  const ix = indice(cat);
+  const isos = radioisotoposEn(textos.join(' '));
+  const deFuente = cat.filter(r => destinosDe(r.destino).some(f => f === 'sel' || f === 'abi') && !SERVICIO.test(norm(r.practica)));
+  const conIso = deFuente.filter(r => (r.isotopos || []).some(x => isos.some(i => mismoIsotopo(i, x.isotopo))));
+  const segmentos = textos.flatMap(t => String(t).split(SEPARADOR)).map(x => x.trim()).filter(x => raices(x).length);
+  const mejorTexto = filas => {
+    const df = new Map();
+    for (const r of filas) for (const x of ix.rt.get(r.id)) df.set(x, (df.get(x) || 0) + 1);
+    return segmentos.map(sg => mejorUnico(puntajeTecnica(ix, sg, filas, x => df.get(x), NO_PRACTICA_RAIZ))).filter(m => m && m.puntaje >= 0.5).map(m => m.r);
+  };
+  let practicas = unicos(conIso.map(r => r.practica));
+  if (practicas.length > 1) practicas = unicos(mejorTexto(conIso).map(r => r.practica));
+  if (!practicas.length && !conIso.length) practicas = unicos(mejorTexto(deFuente.filter(r => GENERICAS.some(g => raices(r.tecnica).includes(g)))).map(r => r.practica));
+  if (practicas.length !== 1) return [];
+  const practica = practicas[0];
+  const tecnicas = unicos(mejorTexto(tecnicasDe(cat, practica)).map(r => r.tecnica));
+  const unica = unicos(conIso.filter(r => r.practica === practica).map(r => r.tecnica));
+  const ts = tecnicas.length ? tecnicas : unica.length === 1 ? unica : [''];
+  return ts.map(tecnica => ({ practica, tecnica }));
+}
+const NO_PRACTICA_RAIZ = [...NO_PRACTICA];
+
 /**
  * Prácticas sugeridas para toda la solicitud, sin repetir. Una práctica sin técnica no se agrega si ya está con alguna técnica.
  * Devuelve [{practica, tecnica, destino, origen: ['Equipo 1: ...']}] y la lista de lo declarado que no se reconoció.
@@ -474,6 +530,7 @@ export function sugerirPracticas(cat, datos) {
       const resto = d.textos.filter(t => !/mantenimiento/.test(norm(t)));
       if (resto.length) sug = [...sug, ...sugerirElemento(cat, resto).filter(s => !esMant(s))];
     }
+    if (!sug.length && d.lista === 'fuentes') sug = sugerirFuente(cat, d.textos);
     if (!sug.length) { sinReconocer.push(etiqueta); continue; }
     for (const s of sug) {
       let a = asignadas.find(x => x.practica === s.practica && x.tecnica === s.tecnica);
@@ -661,7 +718,8 @@ export function agrupar(cat, asignadas, datos = null) {
         // la matriz no da radioisótopo para la técnica (p. ej. Monitoreo radiológico): la columna queda XXXXXXXX
         p.sinIsotopo = !deMatriz.length && (elegidas.length ? elegidas : filas).some(r => Array.isArray(r.isotopos));
         const declarados = unicos(p.origen.filter(o => o.lista === 'fuentes').flatMap(o => radioisotoposEn(datos?.fuentes?.[o.i]?.nombre)));
-        const conRango = iso => { const m = deMatriz.find(x => mismoIsotopo(iso, x.isotopo)); return m?.actividad ? `${iso}: ${m.actividad}` : iso; };
+        // con el nombre de la matriz («Tecnecio-99» -> «Mo/Tc-99m»), igual que la opción del menú de la página
+        const conRango = iso => { const m = deMatriz.find(x => mismoIsotopo(iso, x.isotopo)); return m ? `${m.isotopo}${m.actividad ? `: ${m.actividad}` : ''}` : iso; };
         const unicosMatriz = unicos(deMatriz.map(x => `${x.isotopo}: ${x.actividad}`.replace(/: $/, '')));
         const radioisotopo = p.sinIsotopo ? '' : declarados.length ? declarados.map(conRango).join('; ')
           : unicosMatriz.length === 1 ? unicosMatriz[0]
