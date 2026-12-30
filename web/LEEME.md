@@ -72,14 +72,18 @@ licencias emitidas: RM, RO, RV, RI y RXS; las demás prácticas usan las inicial
 equipo se deduce del tipo de equipo declarado cuando es inequívoca.
 
 **Plantillas con columna «TÉCNICAS»** (Profesional A, Auxiliar tipo B y Mantenimiento, desde la Beta 1.13): el mapeo usa
-`{gen_tecnicas}`, `{sel_tecnicas}`, `{abi_tecnicas}` y los radioisótopos; ya no `{…_energia}`, `{…_ma}` ni `{…_actividad}`.
+`{gen_tecnicas}`, `{sel_tecnicas}`, `{abi_tecnicas}` y (salvo Mantenimiento, desde 2026-12-29) los radioisótopos; ya no
+`{…_energia}`, `{…_ma}` ni `{…_actividad}`.
 La página pide solo los campos de cada fila que usa el mapeo del tipo (`camposDeFila` en `app.js`), y `valoresPorDefecto`
 (`practicas.js`, opción `tecnicasAparte`) escribe la práctica sola, en mayúsculas, y sus técnicas aparte, una línea por
 práctica (sin técnica elegida: todas las de la práctica en esa fila). Mantenimiento: «INSTALACION Y MANTENIMIENTO» y
 técnicas con la sigla de cada práctica (`tecnicasMantenimiento`). Radioisótopo: el de la fuente declarada para esa práctica
 (`radioisotoposEn`) con el rango de actividad que da la matriz para esa técnica («Ir-192: 444 GBq (12 Ci) – 555 GBq (15 Ci)»,
 varios separados por «; »). Si no se declara ninguno y la técnica tiene un solo radioisótopo en la matriz, se usa ese. Si no,
-queda vacío con un aviso, y el panel muestra los radioisótopos de la matriz. Una columna de una fila con prácticas que queda vacía se escribe
+queda vacío con un aviso. En la página, el radioisótopo es un menú desplegable por práctica (`campoRadioisotopo` en
+`app.js`, `details` con casillas) con los radioisótopos de la matriz para su técnica (`isotoposMatriz`, con su rango);
+se marcan uno o varios y se guardan en una línea por práctica, separados por «; ». Lo declarado que no está en la matriz
+aparece marcado al final, en naranja; sin radioisótopos en la matriz, un campo de texto. Una columna de una fila con prácticas que queda vacía se escribe
 XXXXXXXX, para que no quede el texto de ejemplo de la plantilla. Lo anterior de esta sección (técnica entre paréntesis,
 kV y mA) rige para OSR.
 
@@ -163,8 +167,11 @@ decisión 2026-12-23). El flujo es el mismo en todos los navegadores:
 
 Al elegir la oficina se muestran el responsable de la OT (el de `mapeo.json` → `oficinas`, editable) y quien realiza la
 licencia, cada uno con sus siglas (se proponen a partir del nombre). Van a la hoja de datos: nombres en «RESPONSABLE OT»
-y «ELABORADO POR»/«INSPECTOR», y las siglas impresas «REALIZA/RESPONSABLE/DIRECCIÓN» (la tercera parte es la de la
-plantilla, NCO). Se escriben siempre, para que no quede el firmante de otra oficina. Responsable vacío: se usa el de la
+y «ELABORADO POR»/«INSPECTOR», y las siglas impresas «REALIZA/RESPONSABLE/DIRECTORA». También se editan la directora
+(nombre y siglas; por defecto `mapeo.json` → `directora` y `siglas_direccion`) y el subsecretario (solo el nombre;
+`mapeo.json` → `subsecretario`): se escriben en las columnas cuyo encabezado empieza por «DIRECTORA DE LICENCIAMIENTO» y
+«SUBSECRETARIO», y las siglas de la directora son la tercera parte de las siglas (vacías: las de la plantilla). Vacíos,
+se usan los de `mapeo.json`. Se escriben siempre, para que no quede el firmante de otra oficina. Responsable vacío: se usa el de la
 oficina. Quien realiza vacío: el nombre y sus siglas quedan vacíos, con aviso. El navegador lo recuerda (responsable por
 oficina).
 

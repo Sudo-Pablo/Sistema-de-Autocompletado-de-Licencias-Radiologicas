@@ -12,7 +12,7 @@ import { sugerirTipo, NOMBRES_TIPO } from './tipoLicencia.js';
 import { llenar, planificar, variables, tipoDesdePdf, buscarPlantilla, nombreArchivo, planFirmantes, planCodigo } from './llenador.js';
 import { TRAMITES, tramiteDeSolicitud, leerLicenciaAnterior, avisosRenovacion, normalizarCodigo, codigoValido, practicasAmpliadas } from './renovacion.js';
 import { sugerirPracticas, agrupar, valoresPorDefecto, requisitos, tecnicasDe, filaCatalogo, destinoPorDefecto,
-  practicasDeFila, tecnicasDeFila, destinosDe, FILAS, DESTINOS, REQUISITOS, CAMPOS_FILA, esVacio, llevaTecnica, sugerirPorFormacion, requiereBulto, bultoDeSolicitud, TIPO_MANTENIMIENTO } from './practicas.js';
+  practicasDeFila, tecnicasDeFila, destinosDe, FILAS, DESTINOS, REQUISITOS, CAMPOS_FILA, esVacio, llevaTecnica, sugerirPorFormacion, requiereBulto, bultoDeSolicitud, TIPO_MANTENIMIENTO, mismoIsotopo } from './practicas.js';
 import { cabeEnCelda } from './capacidad.js';
 import { leerImagen } from './ocr.js';
 import { dibujarVistaPrevia } from './vistaPrevia.js';
@@ -731,12 +731,12 @@ function recalcularFilas(d) {
 
 const reglaFila = (f, c) => (c === 'practica' ? 'lic_practica' : c === 'energia' ? 'lic_energia' : c === 'ma' ? 'lic_ma' : 'lic_texto');
 const ROTULOS_FILA = { practica: 'Práctica (una por línea)', tecnicas: 'Técnicas (una línea por práctica)', energia: 'Potencial / energía máxima', ma: 'mA máximo',
-  radioisotopo: 'Radioisótopo con su rango (una línea por práctica)', actividad: 'Actividad máxima', bulto: 'Tipo de bulto / categoría de bulto' };
+  radioisotopo: 'Radioisótopo con su rango (uno o varios por práctica)', actividad: 'Actividad máxima', bulto: 'Tipo de bulto / categoría de bulto' };
 const FALTA_FILA = { tecnicas: 'Faltan las técnicas: escríbalas o elija la técnica en el menú de la práctica.', radioisotopo: 'Falta el radioisótopo: la solicitud no lo declara y la técnica admite varios. Escríbalo (vea abajo los de la matriz).',
   bulto: 'Falta el tipo de bulto / categoría de bulto: la solicitud no lo indica. Escríbalo (lo exige la práctica de transporte o importación).' };
 /**
  * Columnas de cada fila de prácticas que tiene la plantilla del tipo elegido, además de la práctica (según mapeo.json):
- * Profesional A, Auxiliar B y Mantenimiento: técnicas y, en fuentes, radioisótopo; OSR: energía, mA, radioisótopo, actividad.
+ * Profesional A y Auxiliar B: técnicas y, en fuentes, radioisótopo; Mantenimiento: solo técnicas (sin radioisótopo desde 2026-12-29); OSR: radioisótopo y bulto.
  */
 function camposDeFila(f, tipo = estado.tipo) {
   const usados = new Set();
@@ -818,6 +818,11 @@ function avisosPracticas(filasVis) {
     for (const c of camposDeFila(f)) {
       if (c === 'bulto' && !ps.some(p => requiereBulto(p.practica))) continue; // sin transporte ni importación: XXXXXXXX
       if (c === 'radioisotopo' && ps.length && ps.every(p => p.sinIsotopo)) continue; // la técnica no lleva radioisótopo
+      if (c === 'radioisotopo' && ps.length && estado.tipo !== TIPO_MANTENIMIENTO) { // un menú por práctica: lo que falta en cada una
+        const ls = String(fila[c] ?? '').split('\n');
+        ps.forEach((p, i) => { if (!p.sinIsotopo && !String(ls[i] ?? '').trim()) res.push(`${FILAS[f]}: falta «${ROTULOS_FILA[c]}» de «${p.practica}»: elíjalo en el menú (puede marcar varios).`); });
+        continue;
+      }
       const v = String(fila[c] ?? '').trim();
       if (!v) res.push(`${FILAS[f]}: ${c === 'bulto' ? FALTA_FILA.bulto.replace(/^F/, 'f') : `falta «${ROTULOS_FILA[c]}»: escríbalo.`}`);
       else if (n > 1 && !['energia', 'ma', 'bulto'].includes(c) && lineasDe(v) !== n) res.push(`${FILAS[f]}: hay ${n} prácticas pero ${lineasDe(v)} línea(s) en «${ROTULOS_FILA[c]}»: escriba un valor por práctica, en el mismo orden.`);
@@ -835,6 +840,94 @@ function pistasCorreo(texto) {
   const act = [...new Set([...t.matchAll(/\b(\d+(?:[.,]\d+)?)\s*(mCi|Ci|µCi|uCi|GBq|MBq|TBq|kBq)\b/g)].map(m => `${m[1]} ${m[2]}`))];
   return [iso.join(', '), act.join(', ')].filter(Boolean).join(' · ');
 }
+
+/** Fuentes que declaró el solicitante para una práctica («Cs-137: 30 mCi»). */
+function declaradosDe(p) {
+  const d = estado.datos, limpio = v => String(v ?? '').trim();
+  return (p.origen || []).filter(x => x.lista === 'fuentes').map(x => (dd => dd && [dd.nombre, dd.actividad].map(limpio).filter(Boolean).join(': '))(d.fuentes?.[x.i])).filter(Boolean);
+}
+
+/** Radioisótopos (con su rango de actividad) que admite la matriz para las técnicas de la práctica: [{valor, iso}]. */
+function opcionesRadioisotopo(p) {
+  const vistos = new Set();
+  return (p.isotoposMatriz || []).map(x => ({ valor: sinTildes(`${x.isotopo}${x.actividad ? `: ${x.actividad}` : ''}`), iso: x.isotopo }))
+    .filter(o => !vistos.has(norm(o.valor)) && vistos.add(norm(o.valor)));
+}
+
+/**
+ * Radioisótopo de una fila de fuentes (selladas o abiertas): por cada práctica, un menú desplegable con los radioisótopos
+ * que la matriz admite para su técnica, con su rango; se pueden marcar varios por práctica. Si la matriz no da valores para
+ * la práctica, un campo de texto. Se guarda en cur.radioisotopo: una línea por práctica (en el orden de la licencia),
+ * varios en la misma línea separados por «; ». Lo que no está en el menú (declarado por el solicitante y ausente de la
+ * matriz) aparece marcado al final, para que el técnico decida si lo deja.
+ */
+function campoRadioisotopo(f, cur, ps, cambio) {
+  const def = cur._def || {};
+  const lineas = () => String(cur.radioisotopo ?? '').split('\n');
+  const poner = (i, valor) => {
+    const ls = lineas();
+    while (ls.length < ps.length) ls.push('');
+    ls[i] = valor;
+    cur.radioisotopo = ls.map(x => x.trim()).join('\n').replace(/\n+$/, '');
+    refrescar();
+    despues(actualizar);
+  };
+  const boton = botonRestablecer(() => { cur.radioisotopo = def.radioisotopo ?? ''; cambio(); });
+  boton.title = 'Volver a lo sugerido (lo declarado en la solicitud con el rango de la matriz)';
+  const refrescos = [];
+  const partes = ps.map((p, i) => {
+    const nombre = el('span', { class: 'radio-practica-nombre' }, p.practica);
+    if (p.sinIsotopo) return el('div', { class: 'radio-practica' }, nombre, el('small', { class: 'ayuda-campo' }, 'Su técnica no lleva radioisótopo.'));
+    const ops = opcionesRadioisotopo(p);
+    const aviso = el('small', { class: 'aviso-campo' });
+    if (!ops.length) { // la matriz no da radioisótopos para esta práctica: texto libre
+      const entrada = el('input', { type: 'text', spellcheck: 'false', autocomplete: 'off', 'aria-label': `Radioisótopo de ${p.practica}`, ...(i ? {} : { 'data-campo': 'radioisotopo' }) });
+      entrada.value = sinTildes(lineas()[i] ?? '');
+      entrada.addEventListener('input', () => { entrada.value = sinTildes(entrada.value).replace(/\n/g, ' '); poner(i, entrada.value); });
+      refrescos.push(() => { aviso.textContent = entrada.value.trim() ? '' : 'La matriz no da radioisótopos para esta técnica: escríbalo.'; });
+      return el('div', { class: 'radio-practica' }, nombre, entrada, aviso);
+    }
+    // elegidos: los de la línea de esta práctica; los que coinciden con una opción (mismo radioisótopo) la marcan
+    const elegidos = new Set(), extras = [];
+    for (const item of (lineas()[i] ?? '').split(/\s*;\s*/).map(x => x.trim()).filter(Boolean)) {
+      const k = ops.findIndex(o => norm(o.valor) === norm(item)) >= 0 ? ops.findIndex(o => norm(o.valor) === norm(item))
+        : ops.findIndex((o, j) => !elegidos.has(j) && mismoIsotopo(item.split(':')[0], o.iso));
+      if (k >= 0) elegidos.add(k); else extras.push({ valor: item, marcado: true });
+    }
+    const resumen = el('summary', { class: 'iso-resumen', ...(i ? {} : { 'data-campo': 'radioisotopo' }) });
+    const guardar = () => poner(i, [...ops.filter((o, j) => elegidos.has(j)).map(o => o.valor), ...extras.filter(x => x.marcado).map(x => x.valor)].join('; '));
+    const opcion = (texto, marcado, alCambiar, clase = '') => el('label', { class: `iso-opcion${clase}` },
+      el('input', { type: 'checkbox', ...(marcado ? { checked: '' } : {}), onchange: e => { alCambiar(e.target.checked); guardar(); } }), ` ${texto}`);
+    const menu = el('details', { class: 'iso-menu' }, resumen,
+      el('div', { class: 'iso-opciones', role: 'group', 'aria-label': `Radioisótopos de ${p.practica}` },
+        ...ops.map((o, j) => opcion(o.valor, elegidos.has(j), v => (v ? elegidos.add(j) : elegidos.delete(j)))),
+        ...extras.map(x => opcion(`${x.valor} (declarado; no está en la matriz para esta técnica)`, true, v => { x.marcado = v; }, ' fuera-matriz'))));
+    refrescos.push(() => {
+      const sel = [...ops.filter((o, j) => elegidos.has(j)).map(o => o.valor), ...extras.filter(x => x.marcado).map(x => x.valor)];
+      resumen.textContent = sel.length ? sel.join(' · ') : '— Elija uno o varios —';
+      resumen.classList.toggle('vacio', !sel.length);
+      aviso.textContent = sel.length ? '' : 'Falta: elija uno o varios radioisótopos.';
+    });
+    return el('div', { class: 'radio-practica' }, nombre, menu, aviso);
+  });
+  const caja = el('div', { class: 'campo ancho campo-radioisotopo' },
+    el('div', { class: 'control' }, el('label', {}, ROTULOS_FILA.radioisotopo), boton),
+    el('small', { class: 'ayuda-campo' }, 'Despliegue el menú de cada práctica y marque los radioisótopos que solicita; los valores son los que admite la matriz para su técnica, con su rango de actividad.'),
+    ...partes);
+  caja.dataset.fila = f;
+  function refrescar() {
+    for (const r of refrescos) r();
+    const cambiado = String(def.radioisotopo ?? '') !== String(cur.radioisotopo ?? '');
+    caja.classList.toggle('cambiado', cambiado);
+    boton.hidden = !cambiado;
+    caja.classList.toggle('con-aviso', partes.some(x => x.querySelector('.aviso-campo')?.textContent));
+  }
+  refrescar();
+  return caja;
+}
+// los menús de selección múltiple se cierran al hacer clic fuera de ellos o con Escape
+document.addEventListener('click', e => { for (const d of document.querySelectorAll('details.iso-menu[open]')) if (!d.contains(e.target)) d.open = false; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') for (const d of document.querySelectorAll('details.iso-menu[open]')) { d.open = false; d.querySelector('summary')?.focus(); } });
 
 let redibujarPracticas = null;
 function panelPracticas(filasVis) {
@@ -858,8 +951,8 @@ function contenidoPracticas(filasVis, cambio) {
   const limpio = v => String(v ?? '').trim();
   const asignadoA = (lista, i) => asignadas.filter(a => a.origen?.some(x => x.lista === lista && x.i === i))
     .map(a => `${a.practica}${a.tecnica ? ` – ${a.tecnica}` : ''} → ${nombreDestino(a.destino)}`);
-  // licencias que no imprimen valores (Especialista: solo el nombre de la práctica; Profesional A, Auxiliar B y
-  // Mantenimiento: práctica, técnicas y radioisótopo, sin kV, mA ni actividad): no se muestran ni se piden
+  // licencias que no imprimen valores (Especialista: solo el nombre de la práctica; Profesional A y Auxiliar B:
+  // práctica, técnicas y radioisótopo; Mantenimiento: práctica y técnicas; sin kV, mA ni actividad): no se muestran ni se piden
   const VALORES = ['energia', 'ma', 'radioisotopo', 'actividad'];
   const conValores = ['gen', 'sel', 'abi'].some(f => filasVis.has(f) && camposDeFila(f).some(c => VALORES.includes(c)));
   res.push(el('h4', {}, 'Lo que declaró el solicitante'),
@@ -906,13 +999,14 @@ function contenidoPracticas(filasVis, cambio) {
     });
     const textoLicencia = String(cur.practica || '').trim();
     const ps = f === 'todas' ? [] : grupos[f];
-    const refs = !campos.some(c => VALORES.includes(c)) ? [] : ps.map(p => {
+    const refs = !campos.some(c => VALORES.includes(c)) ? [] : ps.filter(p => f === 'gen' || !p.isotoposMatriz?.length || declaradosDe(p).length).map(p => {
       // fuentes: radioisótopos de la matriz con su actividad; generadores (licencias con kV / mA): valores del catálogo
       const vals = f !== 'gen' && p.isotoposMatriz?.length
         ? [...new Set(p.isotoposMatriz.map(x => `${x.isotopo}${x.actividad ? `: ${x.actividad}` : ''}`))]
         : tecnicasDe(CATALOGO, p.practica).map(r => r.valores).filter(Boolean);
       const declarados = (p.origen || []).map(x => (x.lista === 'equipos' ? (dd => dd && [dd.energia, dd.ma_maximo].map(limpio).filter(Boolean).join(' / '))(d.equipos?.[x.i])
         : (dd => dd && [dd.nombre, dd.actividad].map(limpio).filter(Boolean).join(': '))(d.fuentes?.[x.i]))).filter(Boolean);
+      if (f !== 'gen' && p.isotoposMatriz?.length) return el('li', {}, el('b', {}, `${p.practica}: `), `declarado por el solicitante: ${[...new Set(declarados)].join(' · ')}`);
       return el('li', {}, el('b', {}, `${p.practica}: `), `${f !== 'gen' && p.isotoposMatriz?.length ? 'matriz' : 'catálogo'} ${[...new Set(vals)].join(' · ') || 'sin valores todavía'}`,
         declarados.length ? ` — declarado por el solicitante: ${[...new Set(declarados)].join(' · ')}` : '');
     });
@@ -937,6 +1031,7 @@ function contenidoPracticas(filasVis, cambio) {
       textoLicencia ? casillas : null,
       campos.length && textoLicencia ? el('div', { class: 'grilla-campos' }, ...campos.filter(c => c !== 'bulto' || ps.some(p => requiereBulto(p.practica)))
         .filter(c => c !== 'radioisotopo' || !ps.every(p => p.sinIsotopo)).map(c => {
+        if (c === 'radioisotopo' && estado.tipo !== TIPO_MANTENIMIENTO) return campoRadioisotopo(f, cur, ps, cambio);
         const caja = crearCampo(c, cur, cur._def || {}, { etiqueta: ROTULOS_FILA[c], regla: reglaFila(f, c), multilinea: Math.max(lineasDe(cur[c]), c === 'bulto' ? 1 : ps.length || 1),
           aviso: v => (!v.trim() ? FALTA_FILA[c] || 'Falta el valor máximo de la práctica: escríbalo.' : '') });
         caja.dataset.fila = f;
@@ -955,7 +1050,7 @@ function contenidoPracticas(filasVis, cambio) {
   res.push(el('h4', {}, 'Así quedará en la licencia'),
     el('p', { class: 'nota-campo' }, el('b', {}, 'Nota: '), 'el sistema sugiere las prácticas según lo declarado. Verifique qué solicita realmente el usuario y elija en los menús la práctica y la técnica del catálogo oficial.'),
     el('p', { class: 'ayuda-campo' }, tecnicasAparte()
-      ? `La práctica va en mayúsculas y sus técnicas en la columna «Técnicas», una línea por práctica y en el mismo orden (sin técnica elegida van todas las de la práctica)${estado.tipo === '4' ? '; en Mantenimiento la práctica es «INSTALACION Y MANTENIMIENTO» y cada línea de técnicas lleva la sigla de la práctica del equipo (RM, RO…)' : ''}. En las fuentes, el radioisótopo de cada práctica es el declarado en la solicitud con el rango de actividad de la matriz (si la técnica tiene un solo radioisótopo, ese). Todo puede corregirse; «↻» vuelve a lo sugerido. Sin tildes, como en la licencia.`
+      ? `La práctica va en mayúsculas y sus técnicas en la columna «Técnicas», una línea por práctica y en el mismo orden (sin técnica elegida van todas las de la práctica)${estado.tipo === '4' ? '; en Mantenimiento la práctica es «INSTALACION Y MANTENIMIENTO» y cada línea de técnicas lleva la sigla de la práctica del equipo (RM, RO…)' : ''}.${['sel', 'abi'].some(x => camposDeFila(x).includes('radioisotopo')) ? ' En las fuentes, el radioisótopo de cada práctica se elige en su menú (uno o varios), entre los que admite la matriz para su técnica con su rango de actividad; se propone el declarado en la solicitud (si la técnica tiene un solo radioisótopo, ese).' : ''} Todo puede corregirse; «↻» vuelve a lo sugerido. Sin tildes, como en la licencia.`
       : conValores
         ? 'Radiodiagnóstico y radiología intervencionista van sin técnica; las demás prácticas llevan debajo su técnica entre paréntesis (si no alcanza el espacio, puede quitarla con «Técnica en la licencia»). Con varias prácticas en una fila, kV y mA llevan el mayor valor. Los valores máximos salen del catálogo; puede corregirlos y «↻» vuelve al valor del catálogo.'
         : 'Esta licencia lleva solo el nombre de la práctica (sin técnica ni valores de energía, corriente o actividad).'),
@@ -1517,6 +1612,7 @@ const LUGAR_AVISO = [
   [/^Trámite: /, () => $('avisoTramite')],
   [/^Renovación: /, () => $('infoLicAnterior') || $('listaControl')],
   [/^Tipo de licencia|tipo de licencia en el PDF/i, () => $('tipo')],
+  [/^Paso 1: faltan las siglas de la directora/, () => $('dirIniciales')],
   [/^Paso 1: faltan las siglas/, () => $('elabIniciales')],
   [/^Paso 1: no indicó quién/, () => $('elabNombre')],
   [/^Paso 1: .*responsable/, () => $('respNombre')],
@@ -1716,6 +1812,7 @@ async function actualizar() {
   const fir = firmantesActuales();
   if (fir && !fir.elaborado.trim()) avisos.push('Paso 1: no indicó quién realiza la licencia: el nombre y sus siglas quedarán vacíos.');
   if (fir && fir.elaborado.trim() && !fir.elabIniciales.trim()) avisos.push('Paso 1: faltan las siglas de quien realiza la licencia.');
+  if (fir && fir.directora.trim() && !fir.dirIniciales.trim()) avisos.push(`Paso 1: faltan las siglas de la directora: en la licencia se usarán las de la plantilla (${MAPEO.siglas_direccion || '—'}).`);
   if (fir && !fir.responsable.trim()) avisos.push(`Paso 1: no indicó el responsable de la oficina técnica; se usará el de ${fir.oficina}: ${MAPEO.oficinas?.[fir.oficina]?.responsable || '(ninguno)'}.`);
   avisos.push(...ajustesManuales().map(x => x.error));
   $('tipoAyuda').replaceChildren(...(sug ? [el('b', {}, `Sugerido: ${NOMBRES_TIPO[sug.tipo]}`), ` — ${sug.razones.join('; ')}.`,
@@ -1791,7 +1888,8 @@ const codigoParaLicencia = () => { const c = esRenovacion() ? String(estado.dato
 const colLetra = n => { let s = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
 
 // ----------------------------------------------------------------------------- firmantes (paso 1)
-// Responsable de la OT (por oficina) y quien elabora: se proponen los de la plantilla, el técnico los cambia y el navegador los recuerda.
+// Responsable de la OT (por oficina), quien elabora, la directora (nombre y siglas) y el subsecretario (solo el nombre):
+// se proponen los de mapeo.json, el técnico los cambia y el navegador los recuerda.
 const TITULOS_NOMBRE = new Set(['ing', 'msc', 'mgs', 'mg', 'mgtr', 'dr', 'dra', 'lic', 'lcda', 'lcdo', 'abg', 'arq', 'tlgo', 'tlga', 'phd', 'bqf', 'econ', 'sr', 'sra']);
 /** «ING. GABRIELA ALTAMIRANO M.» -> «GAM» (primera letra de cada palabra, sin títulos). */
 function inicialesDe(nombre) {
@@ -1802,7 +1900,15 @@ const leerJson = k => { try { return JSON.parse(leerPreferencia(k) || 'null'); }
 const datosOficina = ofi => MAPEO.oficinas?.[ofi] || {};
 function firmantesActuales() {
   if (!oficina()) return null;
-  return { oficina: oficina(), responsable: $('respNombre').value, respIniciales: $('respIniciales').value, elaborado: $('elabNombre').value, elabIniciales: $('elabIniciales').value };
+  return { oficina: oficina(), responsable: $('respNombre').value, respIniciales: $('respIniciales').value, elaborado: $('elabNombre').value, elabIniciales: $('elabIniciales').value,
+    directora: $('dirNombre').value, dirIniciales: $('dirIniciales').value, subsecretario: $('subNombre').value };
+}
+const PARES_FIRMANTES = [['respNombre', 'respIniciales'], ['elabNombre', 'elabIniciales'], ['dirNombre', 'dirIniciales']];
+const directoraPorDefecto = () => ({ nombre: MAPEO.directora || '', iniciales: MAPEO.siglas_direccion || '' });
+const subsecretarioPorDefecto = () => ({ nombre: MAPEO.subsecretario || '' });
+/** Ayuda bajo la directora / el subsecretario: el nombre por defecto y, si se cambió, un botón para volver a él. */
+function ayudaPorDefecto(id, texto, cambiado, volver) {
+  $(id).replaceChildren(texto, ...(cambiado ? [' ', el('button', { type: 'button', class: 'enlace', onclick: volver }, '↻ Volver al nombre por defecto')] : []));
 }
 async function mostrarFirmantes() {
   const ofi = oficina();
@@ -1814,7 +1920,10 @@ async function mostrarFirmantes() {
   const elab = leerJson('elaborado') || { nombre: '', iniciales: '' };
   $('respNombre').value = resp.nombre; $('respIniciales').value = resp.iniciales;
   $('elabNombre').value = elab.nombre; $('elabIniciales').value = elab.iniciales;
-  for (const [nom, ini] of [['respNombre', 'respIniciales'], ['elabNombre', 'elabIniciales']]) $(ini).dataset.manual = $(ini).value && $(ini).value !== inicialesDe($(nom).value) ? '1' : '';
+  const dir = leerJson('directora') || directoraPorDefecto();
+  $('dirNombre').value = dir.nombre; $('dirIniciales').value = dir.iniciales;
+  $('subNombre').value = (leerJson('subsecretario') || subsecretarioPorDefecto()).nombre;
+  for (const [nom, ini] of PARES_FIRMANTES) $(ini).dataset.manual = $(ini).value && $(ini).value !== inicialesDe($(nom).value) ? '1' : '';
   $('respAyuda').textContent = o.responsable ? `Responsable de ${ofi}${o.ciudad ? ` (${o.ciudad})` : ''}: ${o.responsable} (${o.iniciales || 'sin siglas'}).` : '';
   refrescarFirmantes();
 }
@@ -1824,12 +1933,22 @@ function refrescarFirmantes() {
   const ini = x => String(x || '').toLocaleUpperCase('es').replace(/[^A-ZÁÉÍÓÚÑ]/g, '');
   const o = datosOficina(f.oficina);
   const resp = f.responsable.trim() ? ini(f.respIniciales) : ini(o.iniciales);
-  $('siglasVista').textContent = `${f.elaborado.trim() ? ini(f.elabIniciales) : ''}/${resp}/${MAPEO.siglas_direccion || '…'}`;
+  const dir = (f.directora.trim() ? ini(f.dirIniciales) : '') || ini(MAPEO.siglas_direccion) || '…';
+  $('siglasVista').textContent = `${f.elaborado.trim() ? ini(f.elabIniciales) : ''}/${resp}/${dir}`;
   $('elabAyuda').textContent = f.elaborado.trim() ? '' : 'Escriba su nombre y sus siglas: si lo deja vacío, el nombre y las siglas de quien elabora quedarán vacíos.';
+  // directora y subsecretario: vacíos, la licencia lleva los de por defecto (mapeo.json)
+  const dd = directoraPorDefecto(), sd = subsecretarioPorDefecto();
+  const mismo = (a, b) => sinTildes(String(a || '')).replace(/\s+/g, ' ').trim().toLocaleUpperCase('es') === sinTildes(String(b || '')).replace(/\s+/g, ' ').trim().toLocaleUpperCase('es');
+  ayudaPorDefecto('dirAyuda', f.directora.trim() ? `Por defecto: ${dd.nombre} (${dd.iniciales}). Su nombre va en la firma y sus siglas al final de las siglas de la licencia.`
+    : `Vacío: en la licencia irá ${dd.nombre} (${dd.iniciales}).`, !mismo(f.directora, dd.nombre) || !mismo(f.dirIniciales, dd.iniciales),
+  () => { $('dirNombre').value = dd.nombre; $('dirIniciales').value = dd.iniciales; $('dirIniciales').dataset.manual = ''; guardarFirmantes(); });
+  ayudaPorDefecto('subAyuda', f.subsecretario.trim() ? `Por defecto: ${sd.nombre}. Solo su nombre va en la licencia (sin siglas).`
+    : `Vacío: en la licencia irá ${sd.nombre}.`, !mismo(f.subsecretario, sd.nombre),
+  () => { $('subNombre').value = sd.nombre; guardarFirmantes(); });
 }
 function iniciarFirmantes() {
-  const pares = [['respNombre', 'respIniciales'], ['elabNombre', 'elabIniciales']];
-  for (const [nom, ini] of pares) {
+  $('subNombre').addEventListener('input', guardarFirmantes);
+  for (const [nom, ini] of PARES_FIRMANTES) {
     // las siglas se proponen a partir del nombre mientras el técnico no las escriba a mano
     $(nom).addEventListener('input', () => {
       if (!$(ini).dataset.manual) $(ini).value = inicialesDe($(nom).value);
@@ -1843,6 +1962,8 @@ function guardarFirmantes() {
   if (!ofi) return;
   guardarPreferencia(`responsable:${ofi}`, JSON.stringify({ nombre: $('respNombre').value, iniciales: $('respIniciales').value }));
   guardarPreferencia('elaborado', JSON.stringify({ nombre: $('elabNombre').value, iniciales: $('elabIniciales').value }));
+  guardarPreferencia('directora', JSON.stringify({ nombre: $('dirNombre').value, iniciales: $('dirIniciales').value }));
+  guardarPreferencia('subsecretario', JSON.stringify({ nombre: $('subNombre').value }));
   refrescarFirmantes();
   despues(actualizar);
 }

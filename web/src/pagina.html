@@ -53,9 +53,24 @@
         </div>
         <small class="ayuda-campo" id="elabAyuda"></small>
       </div>
-      <p class="ayuda firmantes-siglas">En la licencia: <b id="siglasVista">—</b> <span class="ayuda-campo">(realizado por / responsable OT / dirección)</span></p>
+      <div class="firmante">
+        <label for="dirNombre">Directora de Licenciamiento y Protección Radiológica</label>
+        <div class="firmante-fila">
+          <input type="text" id="dirNombre" autocomplete="off" spellcheck="false" placeholder="MSC. NOMBRE APELLIDO I.">
+          <input type="text" id="dirIniciales" class="iniciales" autocomplete="off" spellcheck="false" maxlength="6" aria-label="Iniciales de la directora" placeholder="Siglas">
+        </div>
+        <small class="ayuda-campo" id="dirAyuda"></small>
+      </div>
+      <div class="firmante">
+        <label for="subNombre">Subsecretario (firma la licencia)</label>
+        <div class="firmante-fila">
+          <input type="text" id="subNombre" autocomplete="off" spellcheck="false" placeholder="MGS. NOMBRE APELLIDO">
+        </div>
+        <small class="ayuda-campo" id="subAyuda"></small>
+      </div>
+      <p class="ayuda firmantes-siglas">En la licencia: <b id="siglasVista">—</b> <span class="ayuda-campo">(realizado por / responsable OT / directora)</span></p>
     </div>
-    <p class="ayuda">La oficina, el responsable y quien elabora se recuerdan en este navegador para la próxima vez.</p>
+    <p class="ayuda">La oficina, el responsable, quien elabora, la directora y el subsecretario se recuerdan en este navegador para la próxima vez.</p>
   </section>
 
   <section class="paso" id="paso2">

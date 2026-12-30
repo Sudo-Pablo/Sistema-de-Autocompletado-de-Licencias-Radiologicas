@@ -673,8 +673,9 @@ export function agrupar(cat, asignadas, datos = null) {
   return g;
 }
 
-// Columnas posibles de cada fila; cada plantilla usa las que tiene (mapeo.json): Profesional A, Auxiliar B y Mantenimiento
-// llevan práctica, técnicas y (fuentes) radioisótopo; OSR lleva además energía, mA y actividad.
+// Columnas posibles de cada fila; cada plantilla usa las que tiene (mapeo.json): Profesional A y Auxiliar B
+// llevan práctica, técnicas y (fuentes) radioisótopo; Mantenimiento, práctica y técnicas (sin radioisótopo desde 2026-12-29);
+// OSR, práctica con sus técnicas, radioisótopo y bulto.
 // bulto: «TIPO DE BULTO / CATEGORÍA DE BULTO» de la OSR (solo prácticas de transporte e importación; si no, XXXXXXXX).
 export const CAMPOS_FILA = { gen: ['practica', 'tecnicas', 'energia', 'ma'], sel: ['practica', 'tecnicas', 'radioisotopo', 'actividad', 'bulto'], abi: ['practica', 'tecnicas', 'radioisotopo', 'actividad', 'bulto'] };
 /** Prácticas que llevan «tipo de bulto / categoría de bulto» en la OSR (decisión 2026-12-23). */

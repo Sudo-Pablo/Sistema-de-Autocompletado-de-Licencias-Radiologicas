@@ -439,11 +439,13 @@ export function planCodigo(wb, mt, codigo) {
 // las siglas que se imprimen en la licencia: «ELABORA/RESPONSABLE/DIRECTORA» (p. ej. BTC/GAM/NCO).
 const SIGLAS = /^\s*([A-ZÁÉÍÓÚÑ]*)\s*\/\s*([A-ZÁÉÍÓÚÑ]*)\s*\/\s*([A-ZÁÉÍÓÚÑ]*)\s*$/;
 function celdasFirmantes(ws, fila) {
-  const res = { responsable: [], elaborado: [], siglas: null };
+  const res = { responsable: [], elaborado: [], directora: [], subsecretario: [], siglas: null };
   ws.getRow(1).eachCell({ includeEmpty: false }, (c, n) => {
     const h = norm(textoCelda(c.value) ?? String(c.value ?? '')).trim();
     if (/^responsable ot\b/.test(h)) res.responsable.push(n);
     else if (/^(elaborado por|inspector)\b/.test(h)) res.elaborado.push(n);
+    else if (/^directora? de licenciamiento\b/.test(h)) res.directora.push(n);
+    else if (/^subsecretari[oa]\b/.test(h)) res.subsecretario.push(n);
   });
   ws.getRow(fila + 1).eachCell({ includeEmpty: false }, (c, n) => {
     if (!res.siglas && SIGLAS.test(textoCelda(c.value) ?? '')) res.siglas = n;
@@ -452,20 +454,25 @@ function celdasFirmantes(ws, fila) {
 }
 const textoDe = v => String(textoCelda(v) ?? v ?? '').replace(/\s+/g, ' ').trim();
 
-/** Firmantes que trae la plantilla: {responsable, respIniciales, elaborado, elabIniciales}. */
+/** Firmantes que trae la plantilla: {responsable, respIniciales, elaborado, elabIniciales, directora, dirIniciales, subsecretario}. */
 export function firmantesDePlantilla(ws, fila = 2) {
   const c = celdasFirmantes(ws, fila);
   const m = c.siglas ? textoDe(ws.getCell(fila + 1, c.siglas).value).match(SIGLAS) : null;
   const nombre = cols => cols.map(n => textoDe(ws.getCell(fila, n).value)).find(Boolean) || '';
-  return { responsable: nombre(c.responsable), respIniciales: m?.[2] || '', elaborado: nombre(c.elaborado), elabIniciales: m?.[1] || '' };
+  return { responsable: nombre(c.responsable), respIniciales: m?.[2] || '', elaborado: nombre(c.elaborado), elabIniciales: m?.[1] || '',
+    directora: nombre(c.directora), dirIniciales: m?.[3] || '', subsecretario: nombre(c.subsecretario) };
 }
 
 /**
  * Escrituras de los firmantes. Con una sola plantilla por tipo se escriben SIEMPRE (así no queda el de otra oficina):
  * responsable de la OT: lo indicado en el paso 1 o, si está vacío, el de la oficina (mapeo.json → oficinas);
- * quien elabora (y el inspector): lo indicado en el paso 1 (vacío deja la celda vacía).
- * Siglas: «elabora/responsable/dirección»; la dirección es la de la plantilla (o mapeo.json → siglas_direccion).
- * firmantes = {oficina, responsable, respIniciales, elaborado, elabIniciales}; null = no tocar (uso antiguo).
+ * quien elabora (y el inspector): lo indicado en el paso 1 (vacío deja la celda vacía);
+ * directora y subsecretario: lo indicado en el paso 1 o, si está vacío, mapeo.json → directora / subsecretario
+ * (sin ninguno de los dos se conserva lo de la plantilla).
+ * Siglas: «elabora/responsable/dirección»; la dirección son las siglas de la directora del paso 1 (si no, las de la
+ * plantilla o mapeo.json → siglas_direccion).
+ * firmantes = {oficina, responsable, respIniciales, elaborado, elabIniciales, directora, dirIniciales, subsecretario};
+ * null = no tocar (uso antiguo).
  */
 export function planFirmantes(ws, fila, firmantes, mapeo = {}) {
   if (!firmantes) return [];
@@ -482,9 +489,13 @@ export function planFirmantes(ws, fila, firmantes, mapeo = {}) {
   // los firmantes van en mayúsculas (como en la plantilla) y sin tildes
   for (const n of c.responsable) poner(fila, n, resp ? sinTildes(resp).toLocaleUpperCase('es') : null);
   for (const n of c.elaborado) poner(fila, n, elab ? sinTildes(elab).toLocaleUpperCase('es') : null);
+  const directora = limpio(firmantes.directora) || limpio(mapeo.directora);
+  const subsecretario = limpio(firmantes.subsecretario) || limpio(mapeo.subsecretario);
+  if (directora) for (const n of c.directora) poner(fila, n, sinTildes(directora).toLocaleUpperCase('es'));
+  if (subsecretario) for (const n of c.subsecretario) poner(fila, n, sinTildes(subsecretario).toLocaleUpperCase('es'));
   if (c.siglas) {
     const m = textoDe(ws.getCell(fila + 1, c.siglas).value).match(SIGLAS);
-    const dir = m?.[3] || ini(mapeo.siglas_direccion);
+    const dir = (limpio(firmantes.directora) ? ini(firmantes.dirIniciales) : '') || m?.[3] || ini(mapeo.siglas_direccion);
     poner(fila + 1, c.siglas, `${elab ? ini(firmantes.elabIniciales) : ''}/${respIni}/${dir}`);
   }
   return res;

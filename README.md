@@ -38,8 +38,10 @@ La versión aparece al pie de la página (por ejemplo «Beta 1.14»).
    - Si la solicitud cargada es de otro tipo de trámite (p. ej. una renovación con «Primera vez»), un aviso naranja
      ofrece cambiar y volver a leerla; no bloquea. Ver [Renovación](#renovación).
 1. **Oficina técnica (paso 1).** Elija OTC, OTG u OTQ: aparece el responsable de esa oficina y se puede cambiar.
-   Escriba quién elabora la licencia (nombre y siglas). Las siglas de la licencia quedan como
-   «ELABORA/RESPONSABLE/NCO». El navegador recuerda estos datos para la próxima vez.
+   Escriba quién elabora la licencia (nombre y siglas). También se pueden cambiar la **directora** de Licenciamiento
+   y Protección Radiológica (nombre y siglas) y el **subsecretario** (solo el nombre, que es lo que va en la licencia).
+   Ambos vienen con los actuales y tienen «↻ Volver al nombre por defecto». Las siglas de la licencia quedan como
+   «ELABORA/RESPONSABLE/DIRECTORA», por ejemplo «BTC/NMH/NCO». El navegador recuerda estos datos para la próxima vez.
 2. **Expediente (paso 2).** Arrastre el expediente al recuadro o elija una de las dos opciones:
    - **Carpeta completa** (recomendada): toma la carpeta con sus subcarpetas.
    - **Archivos sueltos**: uno o varios a la vez.
@@ -118,10 +120,10 @@ Los avisos naranjas nunca bloquean: quedan a criterio del técnico.
 - Cédula, nombre, profesión (título de tercer nivel) y especialidad.
 - Prácticas con sus técnicas y, según la plantilla, el radioisótopo o el tipo de bulto.
 - Instituciones de trabajo, datos personales y foto.
-- Los firmantes y sus siglas, según la oficina y el paso 1.
+- Los firmantes y sus siglas, según la oficina y el paso 1: responsable de la OT, quien elabora, directora y
+  subsecretario.
 
-**No llena (quedan para los revisores):** fechas de emisión, actualización, ampliación y expiración. La directora y el
-subsecretario quedan como en la plantilla.
+**No llena (quedan para los revisores):** fechas de emisión, actualización, ampliación y expiración.
 
 **Reglas principales:**
 - **Sin tildes.** La hoja imprimible (FORMATO) del archivo generado no lleva ninguna tilde: ni en los datos, ni en sus
@@ -147,19 +149,22 @@ subsecretario quedan como en la plantilla.
   - **Profesional A, Auxiliar tipo B y Mantenimiento:** la práctica va sola en mayúsculas y sus técnicas en la columna
     «TÉCNICAS», una línea por práctica, en el mismo orden.
     - Sin técnica elegida («Todas / sin precisar»), van todas las técnicas de esa práctica.
-    - En las fuentes selladas y abiertas se llena además el radioisótopo con el rango de actividad de la matriz, por
-      ejemplo «Ir-192: 444 GBq (12 Ci) – 555 GBq (15 Ci)».
-    - El radioisótopo es el que declaró el solicitante. Si no declaró ninguno y la técnica tiene uno solo, se usa ese.
-      Es editable.
+    - En Profesional A y Auxiliar tipo B, las fuentes selladas y abiertas llevan además el radioisótopo con el rango de
+      actividad de la matriz, por ejemplo «Ir-192: 444 GBq (12 Ci) – 555 GBq (15 Ci)».
+    - El radioisótopo se elige en un **menú desplegable por práctica**, con los radioisótopos que admite la matriz para
+      su técnica. Se pueden marcar varios; en la licencia van separados por «; ». Viene marcado el que declaró el
+      solicitante (si la técnica tiene uno solo, ese). Si lo declarado no está en la matriz, aparece marcado en naranja
+      para que el técnico decida. Si la matriz no da radioisótopos para la técnica, queda un campo de texto.
   - **Mantenimiento:** la práctica es «INSTALACION Y MANTENIMIENTO» y cada línea de técnicas lleva la sigla de la
     práctica del equipo: «RM: Mamografia, Tomografia Computarizada CT», «RO: …» (RM, RO, RV, RI, RXS; las demás,
-    iniciales).
+    iniciales). **No lleva radioisótopo** (formato actualizado el 2026-12-29).
   - **Especialista:** solo el nombre de la práctica.
   - **OSR:**
     - Equipos generadores: como Profesional A (práctica y técnicas en columnas separadas).
     - Fuentes selladas y abiertas: la práctica lleva debajo sus técnicas entre paréntesis, separadas por coma, en la
       misma celda.
-    - Luego va el radioisótopo con su rango. Si la técnica no usa radioisótopo, va `XXXXXXXX`.
+    - Luego va el radioisótopo con su rango, elegido en el menú desplegable (uno o varios). Si la técnica no usa
+      radioisótopo, va `XXXXXXXX`.
     - **Tipo de bulto / categoría de bulto:** solo con Transporte o Importación y comercialización; en las demás
       prácticas va `XXXXXXXX`. Se toma de la solicitud si lo trae; si no, lo escribe el técnico.
 - **Vigencia de los documentos.** Se calcula siempre con la fecha **original** de la solicitud, aunque el documento se
@@ -218,7 +223,9 @@ El código está en `web/`. El detalle técnico, las pruebas y la publicación e
     nombre en `plantillas/` y vuelva a construir.
   - No guarde las plantillas con otros programas: pueden perder los logos del encabezado y del pie.
 - **Responsables de cada oficina** (`mapeo.json` → `oficinas`): nombre e iniciales del responsable de OTC, OTG y OTQ
-  que la página propone por defecto. `siglas_direccion` es la tercera parte de las siglas (NCO).
+  que la página propone por defecto. `directora` y `siglas_direccion` son el nombre y las siglas de la directora (la
+  tercera parte de las siglas, NCO), y `subsecretario` el nombre del subsecretario: son los valores por defecto del
+  paso 1. Si cambian las autoridades, basta con actualizarlos aquí y volver a construir.
 - **Matriz de prácticas** (`MATRIZ DE PRACTICAS-TECNICAS Y FORMATO BASE DE DATOS.xlsx`, no se sube a GitHub):
   - Contiene prácticas, técnicas, categoría, radioisótopos y actividad, y los cursos, exámenes y certificados que se
     exigen.
@@ -243,7 +250,7 @@ El código está en `web/`. El detalle técnico, las pruebas y la publicación e
   - Instituciones: `institucion1`… (una por columna) e `{instituciones}` (todas, una por línea).
   - Por fila de prácticas:
     - `gen_practica` y `gen_tecnicas`;
-    - `sel_practica`, `sel_tecnicas` y `sel_radioisotopo`;
+    - `sel_practica`, `sel_tecnicas` y `sel_radioisotopo` (Mantenimiento ya no usa el radioisótopo);
     - `abi_practica`, `abi_tecnicas` y `abi_radioisotopo`;
     - en la OSR, además, `sel_bulto` y `abi_bulto`.
 

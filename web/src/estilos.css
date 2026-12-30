@@ -287,6 +287,30 @@ textarea { resize: vertical; line-height: 1.35; }
 .aclaraciones summary { cursor: pointer; }
 .practicas select:disabled { background: #eee; color: #888; cursor: not-allowed; }
 
+/* radioisótopo: un menú desplegable por práctica, con varias opciones marcables */
+.campo-radioisotopo { gap: .35rem; }
+.campo-radioisotopo > .control label { margin: 0; }
+.radio-practica { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: .2rem .7rem; align-items: start; }
+.radio-practica > .aviso-campo, .radio-practica > .ayuda-campo { grid-column: 2; }
+.radio-practica-nombre { font-size: .82rem; font-weight: 600; color: #2b3846; padding-top: .45rem; }
+.radio-practica > input { padding: .45rem .55rem; border: 1px solid var(--borde-campo); border-radius: 6px; font: inherit; font-size: .9rem; }
+.iso-menu { position: relative; }
+.iso-resumen { list-style: none; cursor: pointer; padding: .45rem 2rem .45rem .6rem; border: 1px solid var(--borde-campo); border-radius: 6px;
+  background: #fff; font-size: .88rem; position: relative; min-height: 2.2rem; }
+.iso-resumen::-webkit-details-marker { display: none; }
+.iso-resumen::after { content: "▾"; position: absolute; right: .6rem; top: .45rem; color: var(--suave); }
+.iso-menu[open] .iso-resumen::after { content: "▴"; }
+.iso-resumen.vacio { color: var(--naranja); border-color: var(--naranja); }
+.iso-resumen:focus-visible { outline: 2px solid var(--primario); outline-offset: 1px; }
+.campo-radioisotopo.cambiado .iso-resumen:not(.vacio) { border-color: #c99700; background: #fffbea; }
+.iso-opciones { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 2px); max-height: 260px; overflow-y: auto;
+  background: #fff; border: 1px solid var(--borde-campo); border-radius: 6px; box-shadow: 0 6px 18px rgba(20,28,37,.18); padding: .3rem 0; }
+.iso-opcion { display: flex; gap: .45rem; align-items: flex-start; padding: .3rem .7rem; font-size: .86rem; cursor: pointer; }
+.iso-opcion:hover { background: var(--primario-claro); }
+.iso-opcion input { margin-top: .2rem; flex: none; }
+.iso-opcion.fuera-matriz { color: var(--naranja); }
+@media (max-width: 640px) { .radio-practica { grid-template-columns: 1fr; } .radio-practica > .aviso-campo, .radio-practica > .ayuda-campo { grid-column: 1; } }
+
 /* paso 1: firmantes */
 .firmantes { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: .8rem 1.4rem; margin-top: .9rem; }
 .firmante label { display: block; font-weight: 600; font-size: .88rem; margin-bottom: .25rem; }
